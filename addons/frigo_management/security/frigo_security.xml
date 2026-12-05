@@ -10,4 +10,8 @@
     <field name="name">Responsable Frigo</field><field name="category_id" ref="module_category_frigo"/>
     <field name="implied_ids" eval="[(4, ref('group_frigo_user'))]"/>
   </record>
+  <!-- Les administrateurs Odoo sont automatiquement responsables Frigo. -->
+  <record id="base.group_system" model="res.groups">
+    <field name="implied_ids" eval="[(4, ref('frigo_management.group_frigo_manager'))]"/>
+  </record>
 </odoo>
