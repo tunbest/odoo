@@ -17,6 +17,7 @@
     "assets": {
         "web.assets_backend": [
             "frigo_management/static/src/scss/frigo_backend.scss",
+            "frigo_management/static/src/scss/frigo_dashboard.scss",
             "frigo_management/static/src/js/frigo_dashboard.js",
             "frigo_management/static/src/xml/frigo_dashboard.xml",
         ],
