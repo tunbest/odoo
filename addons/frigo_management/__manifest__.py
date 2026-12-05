@@ -17,12 +17,11 @@
     "assets": {
         "web.assets_backend": [
             "frigo_management/static/src/scss/frigo_backend.scss",
-            "frigo_management/static/lib/frigo_react/frigo_react.css",
-            "frigo_management/static/lib/frigo_react/frigo_react.js",
-            "frigo_management/static/src/js/frigo_react_bridge.js",
-            "frigo_management/static/src/xml/frigo_react_bridge.xml"
-        ]
+            "frigo_management/static/src/scss/frigo_dashboard.scss",
+            "frigo_management/static/src/js/frigo_dashboard.js",
+            "frigo_management/static/src/xml/frigo_dashboard.xml",
+        ],
     },
     "application": True,
-    "installable": True
+    "installable": True,
 }
