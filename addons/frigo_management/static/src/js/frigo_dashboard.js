@@ -23,7 +23,7 @@ export class FrigoDashboard extends Component {
             roomDonut: "conic-gradient(#e5e7eb 0 100%)",
             totalCrates: 0,
             totalCapacity: 0,
-            currency: this.env.services?.user?.context?.lang ? "" : "",
+            currencySymbol: "€",
         });
         onWillStart(() => this.loadDashboard());
     }
@@ -32,17 +32,23 @@ export class FrigoDashboard extends Component {
         this.state.loading = true;
         this.state.error = null;
         try {
-            const [locations, rooms, movements, invoices, partners] = await Promise.all([
+            const [locations, rooms, movements, invoices, partners, companies] = await Promise.all([
                 this.orm.searchRead("frigo.location", [["state", "=", "open"]], ["partner_id", "room_id", "crate_qty", "entry_date"], { limit: 5000 }),
                 this.orm.searchRead("frigo.room", [["active", "=", true]], ["name", "capacity", "occupied", "available"], { limit: 1000, order: "name" }),
                 this.orm.searchRead("frigo.movement", [], ["name", "date", "partner_id", "movement_type", "crate_qty", "state"], { limit: 8, order: "date desc, id desc" }),
                 this.orm.searchRead("frigo.invoice", [["amount_due", ">", 0]], ["amount_due"], { limit: 5000 }),
-                this.orm.searchRead("res.partner", [["frigo_empty_available", ">", 0]], ["frigo_empty_available"], { limit: 5000 }),
+                this.orm.searchRead("res.partner", [], ["frigo_empty_available"], { limit: 5000 }),
+                this.orm.searchRead("res.company", [], ["currency_id"], { limit: 1 }),
             ]);
 
             const totalCrates = locations.reduce((sum, item) => sum + (Number(item.crate_qty) || 0), 0);
             const activeClients = new Set(locations.map(item => item.partner_id?.[0]).filter(Boolean)).size;
             const emptyOutside = partners.reduce((sum, item) => sum + (Number(item.frigo_empty_available) || 0), 0);
+            const currencyId = companies[0]?.currency_id?.[0];
+            if (currencyId) {
+                const currencies = await this.orm.read("res.currency", [currencyId], ["symbol"]);
+                this.state.currencySymbol = currencies[0]?.symbol || "€";
+            }
             const pendingAmount = invoices.reduce((sum, item) => sum + (Number(item.amount_due) || 0), 0);
             const totalCapacity = rooms.reduce((sum, room) => sum + (Number(room.capacity) || 0), 0);
             const occupancy = totalCapacity ? Math.round((totalCrates / totalCapacity) * 100) : 0;
@@ -102,7 +108,7 @@ export class FrigoDashboard extends Component {
     }
 
     currency(value) {
-        return new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(value || 0);
+        return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(value || 0) + " " + (this.state.currencySymbol || "€");
     }
 
     percentage(value, total) {
