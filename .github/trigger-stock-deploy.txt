@@ -1,1 +1,1 @@
-Deploy the audited and CI-verified Stock application from tunbest/stock main to /root/stock-app on shared_network, port 3500. Back up stock PostgreSQL before deployment and restore the previous image if health checks fail. Do not stop or modify Odoo.
+Deploy the CI-verified Stock application from tunbest/stock main. PostgreSQL signing columns are migrated before indexes, and native pg clients are returned unchanged. Create a pre-deploy PostgreSQL backup and retain automatic previous-image rollback. Use shared_network and port 3500; do not stop or modify Odoo.
