@@ -114,6 +114,26 @@ jobs:
           fi
 
           docker compose -f compose.yaml config -q
+
+          # Keep a private PostgreSQL backup and the previous image before replacing production.
+          STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+          mkdir -p "$APP_DIR/backups"
+          chmod 700 "$APP_DIR/backups"
+          if docker ps --format '{{.Names}}' | grep -qx 'stock-db'; then
+            set -a
+            . ./.env
+            set +a
+            docker exec stock-db pg_dump -U "$DB_USER" -d "$DB_DATABASE" -Fc > "$APP_DIR/backups/stock-predeploy-$STAMP.dump"
+            chmod 600 "$APP_DIR/backups/stock-predeploy-$STAMP.dump"
+          fi
+          find "$APP_DIR/backups" -type f -name 'stock-predeploy-*.dump' -mtime +30 -delete
+
+          PREVIOUS_IMAGE_TAG=""
+          if docker image inspect tunbest-stock:latest >/dev/null 2>&1; then
+            PREVIOUS_IMAGE_TAG="tunbest-stock:rollback-$STAMP"
+            docker image tag tunbest-stock:latest "$PREVIOUS_IMAGE_TAG"
+          fi
+
           docker compose -f compose.yaml build --pull
           docker compose -f compose.yaml up -d --remove-orphans
 
@@ -125,10 +145,17 @@ jobs:
           if [ "$READY" != "1" ]; then
             docker compose -f compose.yaml ps
             docker compose -f compose.yaml logs --tail=120 stock-app stock-db
+            if [ -n "$PREVIOUS_IMAGE_TAG" ]; then
+              echo "New image failed health check; restoring the previous application image."
+              docker compose -f compose.yaml stop stock-app || true
+              docker image tag "$PREVIOUS_IMAGE_TAG" tunbest-stock:latest
+              docker compose -f compose.yaml up -d --no-build stock-app
+            fi
             exit 1
           fi
-          docker compose -f compose.yaml ps
           curl -fsS http://127.0.0.1:3500/health
+          curl -fsS -o /dev/null http://127.0.0.1:3500/
+          docker compose -f compose.yaml ps
           echo
           echo "SUCCESS: Stock app is healthy on port 3500 on shared_network."
           echo "Odoo containers, database and volumes were not stopped or changed."
