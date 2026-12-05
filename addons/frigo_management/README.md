@@ -18,3 +18,6 @@ Copier le dossier dans addons personnalisés, vérifier que /mnt/extra-addons es
 
 ## Limites
 Les factures sont internes au module et non des account.move. La signature mobile publique, le bilinguisme FR/AR, le QR de vérification, l'envoi automatique d'e-mails, le tableau de bord analytique avancé et les exports PDF personnalisés restent à développer. Tester sur une base de préproduction avant production.
+
+## Déploiement
+Les changements de ce dossier sur la branche main déclenchent le workflow GitHub Actions « Deploy Odoo 19 addon ». La base ciblée est la base de production frigo.
