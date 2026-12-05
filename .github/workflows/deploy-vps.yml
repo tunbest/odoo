@@ -54,7 +54,7 @@ jobs:
           set -eu
           PORT="${VPS_PORT:-22}"
           install -m 700 -d ~/.ssh
-          printf '%s\\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           chmod 600 ~/.ssh/known_hosts
@@ -70,16 +70,9 @@ jobs:
         run: |
           set -eu
           PORT="${VPS_PORT:-22}"
-          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
-            "$VPS_USER@$VPS_HOST" \\
-            'mkdir -p /root/odoo19/addons /root/odoo19/docker'
-          scp -i ~/.ssh/id_ed25519 -P "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
-            compose.yaml "$VPS_USER@$VPS_HOST:/root/odoo19/compose.yaml"
-          tar -czf - addons docker | ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
-            "$VPS_USER@$VPS_HOST" 'tar -xzf - -C /root/odoo19'
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'mkdir -p /root/odoo19/addons /root/odoo19/docker'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes compose.yaml "$VPS_USER@$VPS_HOST:/root/odoo19/compose.yaml"
+          tar -czf - addons docker | ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'tar -xzf - -C /root/odoo19'
 
       - name: Deploy and install SBIBA in the Odoo Website app
         env:
@@ -89,9 +82,7 @@ jobs:
         run: |
           set -eu
           PORT="${VPS_PORT:-22}"
-          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
-            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
           set -euo pipefail
           cd /root/odoo19
 
@@ -114,24 +105,17 @@ jobs:
 
           docker compose -f compose.yaml config -q
           docker compose -f compose.yaml pull
-          # --remove-orphans removes the temporary standalone nginx container only.
-          # It does not remove named volumes or database contents.
+          # Remove the temporary nginx container only; keep all named database volumes.
           docker compose -f compose.yaml up -d --remove-orphans
 
-          mapfile -t ODOO_DBS < <(
-            docker compose exec -T db psql -U odoo -d postgres -Atc \\
-              "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname"
-          )
-
+          mapfile -t ODOO_DBS < <(docker compose exec -T db psql -U odoo -d postgres -Atc "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname")
           WEBSITE_DBS=()
           VALID_DBS=()
           for dbname in "${ODOO_DBS[@]}"; do
-            has_odoo="$(docker compose exec -T db psql -U odoo -d "$dbname" -Atc \\
-              "SELECT to_regclass('public.ir_module_module') IS NOT NULL" 2>/dev/null || true)"
+            has_odoo="$(docker compose exec -T db psql -U odoo -d "$dbname" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL" 2>/dev/null || true)"
             if [ "$has_odoo" = "t" ]; then
               VALID_DBS+=("$dbname")
-              website_state="$(docker compose exec -T db psql -U odoo -d "$dbname" -Atc \\
-                "SELECT state FROM ir_module_module WHERE name='website' LIMIT 1" 2>/dev/null || true)"
+              website_state="$(docker compose exec -T db psql -U odoo -d "$dbname" -Atc "SELECT state FROM ir_module_module WHERE name='website' LIMIT 1" 2>/dev/null || true)"
               if [ "$website_state" = "installed" ]; then
                 WEBSITE_DBS+=("$dbname")
               fi
@@ -150,8 +134,7 @@ jobs:
             exit 1
           fi
 
-          MODULE_STATE="$(docker compose exec -T db psql -U odoo -d "$TARGET_DB" -Atc \\
-            "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
+          MODULE_STATE="$(docker compose exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
           if [ "$MODULE_STATE" = "installed" ]; then
             MODULE_ACTION="-u"
           else
@@ -160,9 +143,7 @@ jobs:
 
           echo "Installing/updating SBIBA Website module on database: $TARGET_DB"
           docker compose stop odoo
-          if ! docker compose run --rm --no-deps odoo /bin/bash \\
-            /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" \\
-            "$MODULE_ACTION" sbiba_website --stop-after-init; then
+          if ! docker compose run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$MODULE_ACTION" sbiba_website --stop-after-init; then
             docker compose up -d odoo
             echo "::error::SBIBA module installation failed; Odoo has been restarted."
             exit 1
