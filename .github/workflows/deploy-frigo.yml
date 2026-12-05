@@ -1,6 +1,12 @@
 name: Deploy Frigo module to Odoo 19 VPS
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "addons/frigo_management/**"
+      - ".github/workflows/deploy-frigo.yml"
   workflow_dispatch:
 
 permissions:
