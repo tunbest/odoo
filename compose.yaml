@@ -23,19 +23,10 @@ services:
     volumes:
       - odoo19-data:/var/lib/odoo
       - /root/enterprise:/mnt/enterprise:ro
+      - ./addons:/mnt/extra-addons:ro
+      - ./docker/odoo-with-extra-addons.sh:/usr/local/bin/odoo-with-extra-addons.sh:ro
       - ./config/odoo.conf:/etc/odoo/odoo.conf:ro
-    command: ["odoo", "-c", "/etc/odoo/odoo.conf"]
-    networks:
-      - shared_network
-
-  sbiba-site:
-    image: nginx:alpine
-    container_name: sbiba-site
-    restart: unless-stopped
-    ports:
-      - "8081:80"
-    volumes:
-      - ./site:/usr/share/nginx/html:ro
+    command: ["/bin/bash", "/usr/local/bin/odoo-with-extra-addons.sh"]
     networks:
       - shared_network
 

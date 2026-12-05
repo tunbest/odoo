@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo noupdate="1">
+    <!-- Remplace la page d'accueil vide fournie par Website. -->
+    <record id="website.homepage" model="ir.ui.view">
+        <field name="active" eval="False"/>
+    </record>
+
+    <record id="page_home" model="website.page">
+        <field name="name">Accueil SBIBA</field>
+        <field name="is_published" eval="True"/>
+        <field name="is_homepage" eval="True"/>
+        <field name="key">sbiba_website.page_home</field>
+        <field name="url">/</field>
+        <field name="type">qweb</field>
+        <field name="header_visible" eval="False"/>
+        <field name="footer_visible" eval="False"/>
+        <field name="arch" type="xml">
+            <t t-name="sbiba_website.page_home">
+                <t t-call="website.layout">
+                    <t t-set="additional_title">SBIBA — Le goût du verger</t>
+                    <t t-set="meta_description">Découvrez SBIBA, notre univers gourmand autour de la pomme.</t>
+                    <div id="wrap" class="oe_structure sbiba-home">
+                        <div class="sbiba-ribbon">LA POMME, TOUT SIMPLEMENT <span>✳</span> BIENVENUE CHEZ SBIBA</div>
+
+                        <header class="sbiba-header">
+                            <a class="sbiba-brand" href="/" aria-label="SBIBA, accueil">
+                                <span class="sbiba-brand-mark">s<span>✳</span></span>
+                                <span class="sbiba-brand-name">SBIBA<small>LE GOÛT DU VERGER</small></span>
+                            </a>
+                            <nav class="sbiba-nav" aria-label="Navigation principale">
+                                <a href="#accueil">Accueil</a>
+                                <a href="#selection">Nos pommes</a>
+                                <a href="#histoire">Notre histoire</a>
+                                <a class="sbiba-nav-cta" href="#contact">Nous contacter <span>↗</span></a>
+                            </nav>
+                        </header>
+
+                        <main>
+                            <section class="sbiba-hero" id="accueil">
+                                <div class="sbiba-hero-copy">
+                                    <p class="sbiba-eyebrow"><span/> FRAIS • SIMPLE • GOURMAND</p>
+                                    <h1>Une pomme.<br/>mille raisons<br/><em>de sourire.</em></h1>
+                                    <p class="sbiba-hero-text">Bienvenue dans l’univers SBIBA, une marque dédiée au plaisir simple de croquer dans une bonne pomme.</p>
+                                    <a class="sbiba-button sbiba-button-dark" href="#selection">Découvrir notre sélection <span>↘</span></a>
+                                    <div class="sbiba-hero-note"><span class="sbiba-note-icon">✳</span><span><strong>Le goût du verger,</strong><br/>livré chez vous.</span></div>
+                                </div>
+                                <div class="sbiba-hero-art">
+                                    <div class="sbiba-sun-disc"/>
+                                    <div class="sbiba-sticker">CROQUEZ<br/>LA VIE !</div>
+                                    <img src="/sbiba_website/static/src/img/pommes-hero.svg" alt="Illustration de pommes rouges et vertes"/>
+                                    <div class="sbiba-hero-caption">BONHEUR<br/>À CROQUER <span>♥</span></div>
+                                </div>
+                                <div class="sbiba-hero-bottom">UNE PAUSE FRAÎCHEUR À CHAQUE BOUCHÉE <span>✳</span></div>
+                            </section>
+
+                            <section class="sbiba-intro">
+                                <div class="sbiba-intro-symbol">✳</div>
+                                <p>Chez <strong>SBIBA</strong>, nous croyons que les bonnes choses sont souvent les plus simples. Une belle pomme, une couleur qui donne envie, un goût qui fait du bien.</p>
+                                <span class="sbiba-intro-line"/>
+                            </section>
+
+                            <section class="sbiba-selection" id="selection">
+                                <div class="sbiba-section-heading">
+                                    <div><p class="sbiba-eyebrow"><span/> NOTRE UNIVERS</p><h2>La pomme dans<br/><em>tous ses états.</em></h2></div>
+                                    <p class="sbiba-heading-aside">De la couleur, de la fraîcheur et beaucoup de gourmandise. Découvrez l’univers de nos pommes.</p>
+                                </div>
+                                <div class="sbiba-product-grid">
+                                    <article class="sbiba-product-card sbiba-product-red">
+                                        <div class="sbiba-product-image"><span class="sbiba-product-number">01 / SBIBA</span><img src="/sbiba_website/static/src/img/pomme-rouge.svg" alt="Illustration d’une pomme rouge"/></div>
+                                        <div class="sbiba-product-info"><div><h3>La rouge</h3><p>Colorée et généreuse</p></div><span class="sbiba-round-arrow">↗</span></div>
+                                    </article>
+                                    <article class="sbiba-product-card sbiba-product-green">
+                                        <div class="sbiba-product-image"><span class="sbiba-product-number">02 / SBIBA</span><img src="/sbiba_website/static/src/img/pomme-verte.svg" alt="Illustration d’une pomme verte"/></div>
+                                        <div class="sbiba-product-info"><div><h3>La verte</h3><p>Fraîche et pleine de peps</p></div><span class="sbiba-round-arrow">↗</span></div>
+                                    </article>
+                                    <article class="sbiba-product-card sbiba-product-mix">
+                                        <div class="sbiba-product-image"><span class="sbiba-product-number">03 / SBIBA</span><img src="/sbiba_website/static/src/img/panier-pommes.svg" alt="Illustration d’un panier de pommes"/></div>
+                                        <div class="sbiba-product-info"><div><h3>Le mélange</h3><p>Un assortiment gourmand</p></div><span class="sbiba-round-arrow">↗</span></div>
+                                    </article>
+                                </div>
+                                <p class="sbiba-price-note">Les variétés, disponibilités et prix seront bientôt précisés.</p>
+                            </section>
+
+                            <section class="sbiba-manifesto" id="histoire">
+                                <div class="sbiba-manifesto-art">
+                                    <img src="/sbiba_website/static/src/img/pommes-hero.svg" alt="Pommes SBIBA"/>
+                                    <span class="sbiba-manifesto-stamp">100%<br/>GOOD<br/>MOOD</span>
+                                </div>
+                                <div class="sbiba-manifesto-copy">
+                                    <p class="sbiba-eyebrow sbiba-eyebrow-light"><span/> L’ESPRIT SBIBA</p>
+                                    <h2>Le goût du verger,<br/><em>livré chez vous.</em></h2>
+                                    <p>Une envie de fraîcheur ? SBIBA met la pomme à l’honneur avec une identité joyeuse, colorée et proche de vous. Notre aventure commence ici.</p>
+                                    <a class="sbiba-text-link" href="#contact">Faisons connaissance <span>↗</span></a>
+                                </div>
+                            </section>
+
+                            <section class="sbiba-contact" id="contact">
+                                <div><p class="sbiba-eyebrow"><span/> RESTONS EN CONTACT</p><h2>Une envie de<br/><em>pommes ?</em></h2></div>
+                                <div class="sbiba-contact-right">
+                                    <p>Les informations de commande arrivent bientôt. Revenez nous voir pour découvrir les disponibilités et les modalités de vente.</p>
+                                    <a class="sbiba-button sbiba-button-red" href="mailto:contact@sbiba.fr?subject=Bonjour%20SBIBA">Écrire à SBIBA <span>↗</span></a>
+                                    <small>Adresse e-mail à configurer avant la mise en vente.</small>
+                                </div>
+                            </section>
+                        </main>
+
+                        <footer class="sbiba-footer">
+                            <a class="sbiba-brand sbiba-brand-footer" href="/">
+                                <span class="sbiba-brand-mark">s<span>✳</span></span>
+                                <span class="sbiba-brand-name">SBIBA<small>LE GOÛT DU VERGER</small></span>
+                            </a>
+                            <p>Le goût du verger, livré chez vous.</p>
+                            <span>© SBIBA — Tous droits réservés.</span>
+                        </footer>
+                    </div>
+                </t>
+            </t>
+        </field>
+    </record>
+</odoo>
