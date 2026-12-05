@@ -1,13 +1,218 @@
-name: Deploy Odoo 19 to VPS (temporarily disabled during pipeline migration)
+name: Build and deploy Odoo 19 (all custom addons)
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - "Dockerfile"
+      - ".dockerignore"
+      - "compose.yaml"
+      - "config/**"
+      - "addons/**"
+      - "docker/**"
+      - ".github/workflows/deploy-vps.yml"
   workflow_dispatch:
+    inputs:
+      modules:
+        description: "Optional comma-separated addon names to install/update; empty = rebuild container only"
+        required: false
+        type: string
+        default: ""
 
 permissions:
   contents: read
 
+concurrency:
+  group: odoo19-production-addon-deploy
+  cancel-in-progress: false
+
 jobs:
-  migration_notice:
+  deploy:
+    name: Validate, rebuild image and deploy safely
     runs-on: ubuntu-latest
     steps:
-      - run: echo "The production deployment pipeline is being upgraded. Do not dispatch this temporary workflow."
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect and validate changed addons
+        id: changed
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BEFORE_SHA: ${{ github.event.before }}
+          INPUT_MODULES: ${{ inputs.modules }}
+        run: |
+          set -euo pipefail
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            MODULES="${INPUT_MODULES//,/ }"
+          else
+            if [[ -z "$BEFORE_SHA" || "$BEFORE_SHA" =~ ^0+$ ]]; then
+              CHANGED_FILES="$(git ls-tree -r --name-only HEAD)"
+            else
+              CHANGED_FILES="$(git diff --name-only "$BEFORE_SHA" "$GITHUB_SHA")"
+            fi
+            MODULES="$(printf '%s\n' "$CHANGED_FILES" | awk -F/ '$1 == "addons" && NF >= 3 {print $2}' | sort -u | xargs || true)"
+          fi
+
+          for module in $MODULES; do
+            [[ "$module" =~ ^[A-Za-z0-9_]+$ ]] || {
+              echo "::error::Invalid addon technical name: $module"
+              exit 1
+            }
+            test -f "addons/$module/__manifest__.py" || {
+              echo "::error::Addon '$module' is missing __manifest__.py. Removing addons requires a separate migration."
+              exit 1
+            }
+            test -f "addons/$module/__init__.py" || {
+              echo "::error::Addon '$module' is missing __init__.py."
+              exit 1
+            }
+          done
+
+          echo "Changed addons: ${MODULES:-none (image-only deployment)}"
+          echo "modules=$MODULES" >> "$GITHUB_OUTPUT"
+
+      - name: Validate Compose configuration
+        run: docker compose -f compose.yaml config -q
+
+      - name: Configure VPS SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub secret: $name"
+              exit 1
+            fi
+          done
+          PORT="${VPS_PORT:-22}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Transfer Dockerfile, Compose, launcher and addons
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          tar -czf odoo-source.tar.gz Dockerfile .dockerignore compose.yaml docker addons
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'mkdir -p /root/odoo19'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes odoo-source.tar.gz "$VPS_USER@$VPS_HOST:/tmp/odoo-source.tar.gz"
+
+      - name: Rebuild Odoo image, backup frigo, update addons and verify
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          MODULES: ${{ steps.changed.outputs.modules }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" "MODULES='$MODULES' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /root/odoo19
+
+          test -d /root/enterprise || { echo "Missing /root/enterprise"; exit 1; }
+          test -f config/odoo.conf || { echo "Missing VPS-local config/odoo.conf"; exit 1; }
+          docker network inspect shared_network >/dev/null
+          tar -xzf /tmp/odoo-source.tar.gz -C /root/odoo19
+          rm -f /tmp/odoo-source.tar.gz
+
+          docker compose -f compose.yaml config -q
+
+          # Build a fresh image every deployment; the running Odoo service stays up during build.
+          docker compose -f compose.yaml build --pull --no-cache odoo
+
+          # The production target is fixed and checked. Never create or select another database.
+          TARGET_DB="frigo"
+          docker compose -f compose.yaml up -d db
+          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$TARGET_DB'")"
+          test "$DB_EXISTS" = "1" || { echo "Production database frigo not found; aborting."; exit 1; }
+          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL")"
+          test "$ODOO_SCHEMA" = "t" || { echo "Database frigo is not an initialized Odoo database; aborting."; exit 1; }
+
+          BACKUP_DIR="/root/odoo19/backups"
+          install -d -m 700 "$BACKUP_DIR"
+          BACKUP_FILE="$BACKUP_DIR/frigo-before-deploy-$(date +%Y%m%d-%H%M%S).dump"
+          docker compose -f compose.yaml exec -T db pg_dump -U odoo -d "$TARGET_DB" -Fc > "$BACKUP_FILE"
+          test -s "$BACKUP_FILE"
+          chmod 600 "$BACKUP_FILE"
+          echo "Verified database backup: $BACKUP_FILE"
+
+          # Stop only Odoo; PostgreSQL and both named volumes are deliberately kept running.
+          docker compose -f compose.yaml stop odoo
+          restart_odoo_on_error() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "Deployment failed. Starting Odoo again for diagnosis; backup retained: $BACKUP_FILE"
+              docker compose -f compose.yaml up -d odoo || true
+              docker compose -f compose.yaml logs --tail=100 odoo || true
+            fi
+            exit "$status"
+          }
+          trap restart_odoo_on_error EXIT
+
+          for MODULE_NAME in $MODULES; do
+            [[ "$MODULE_NAME" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Invalid addon name: $MODULE_NAME"; exit 1; }
+            docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash -lc "test -f '/mnt/extra-addons/$MODULE_NAME/__manifest__.py'" || {
+              echo "Addon $MODULE_NAME is not packaged in the image."
+              exit 1
+            }
+
+            MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1" 2>/dev/null || true)"
+            if [ "$MODULE_STATE" = "installed" ]; then
+              ACTION="-u"
+            else
+              ACTION="-i"
+            fi
+            echo "Applying addon $MODULE_NAME with $ACTION (previous state: ${MODULE_STATE:-not registered})."
+            docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$ACTION" "$MODULE_NAME" --stop-after-init --log-level=info
+          done
+
+          # Recreate only the Odoo application container from the newly built image.
+          docker compose -f compose.yaml up -d --force-recreate odoo
+
+          READY=0
+          for attempt in $(seq 1 24); do
+            if curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+              READY=1
+              break
+            fi
+            sleep 5
+          done
+          test "$READY" = "1" || {
+            echo "Odoo HTTP readiness check failed."
+            docker compose -f compose.yaml logs --tail=120 odoo
+            exit 1
+          }
+          docker inspect -f '{{.State.Running}}' odoo19 | grep -qx true
+
+          for MODULE_NAME in $MODULES; do
+            MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1")"
+            echo "Final state $MODULE_NAME: $MODULE_STATE"
+            test "$MODULE_STATE" = "installed"
+          done
+
+          # Guard the existing SBIBA website against accidental loss during deployment.
+          SBIBA_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
+          if [ "$SBIBA_STATE" = "installed" ]; then
+            PAGE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT p.is_published::text || '|' || COALESCE(p.url, '') || '|' || COALESCE(v.key, '') FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home' JOIN ir_ui_view v ON v.id=p.view_id")"
+            echo "SBIBA homepage: $PAGE_STATE"
+            test "$PAGE_STATE" = "true|/|sbiba_website.page_home"
+          fi
+
+          docker compose -f compose.yaml ps
+          echo "SUCCESS: fresh Odoo image deployed; database frigo preserved; updated addons installed; PostgreSQL volumes untouched; backup=$BACKUP_FILE"
+          trap - EXIT
+          REMOTE
