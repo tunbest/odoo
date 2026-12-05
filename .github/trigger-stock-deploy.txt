@@ -1,1 +1,3 @@
 Deploy the CI-verified Stock application from tunbest/stock main. PostgreSQL signing columns are migrated before indexes, and native pg clients are returned unchanged. Create a pre-deploy PostgreSQL backup and retain automatic previous-image rollback. Use shared_network and port 3500; do not stop or modify Odoo.
+
+Trigger Stock redeployment after restoring the Tailwind stylesheet import in src/main.tsx.
