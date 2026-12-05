@@ -79,7 +79,7 @@ jobs:
 
           READY_DB=0
           for attempt in $(seq 1 30); do
-            if docker compose -f compose.yaml exec -T db pg_isready -U odoo -d postgres >/dev/null 2>&1; then
+            if docker compose -f compose.yaml exec -T db pg_isready -U odoo -d postgres </dev/null >/dev/null 2>&1; then
               READY_DB=1
               break
             fi
@@ -87,9 +87,9 @@ jobs:
           done
           test "$READY_DB" = "1" || { echo "PostgreSQL is not ready."; exit 1; }
 
-          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'")"
+          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'")" </dev/null
           test "$DB_EXISTS" = "1" || { echo "Expected current database frigo was not found; no database was changed."; exit 1; }
-          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL")"
+          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL")" </dev/null
           test "$ODOO_SCHEMA" = "t" || { echo "Database frigo is not an initialized Odoo database; aborting."; exit 1; }
 
           BACKUP_DIR="/root/odoo19/backups"
@@ -104,9 +104,9 @@ jobs:
 
           # Keep the existing administrator password hash when the current Odoo schema exposes it.
           ADMIN_HASH=""
-          HAS_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')")"
+          HAS_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')")" </dev/null
           if [ "$HAS_PASSWORD_COLUMN" = "t" ]; then
-            ADMIN_HASH="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COALESCE(password, '') FROM res_users WHERE login='admin' LIMIT 1" || true)"
+            ADMIN_HASH="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COALESCE(password, '') FROM res_users WHERE login='admin' LIMIT 1" || true)" </dev/null
           fi
 
           docker compose -f compose.yaml stop odoo || true
@@ -116,13 +116,13 @@ jobs:
             if [ "$status" -ne 0 ]; then
               echo "Reset failed. Attempting to restore the previous database name; backup retained at $BACKUP_FILE"
               docker compose -f compose.yaml stop odoo >/dev/null 2>&1 || true
-              NEW_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'" 2>/dev/null || true)"
-              OLD_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$ARCHIVE_DB'" 2>/dev/null || true)"
+              NEW_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'" </dev/null 2>/dev/null || true)"
+              OLD_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$ARCHIVE_DB'" </dev/null 2>/dev/null || true)"
               if [ "$NEW_EXISTS" = "1" ] && [ "$OLD_EXISTS" = "1" ]; then
-                docker compose -f compose.yaml exec -T db dropdb -U odoo --if-exists frigo || true
-                docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE \"$ARCHIVE_DB\" RENAME TO frigo" || true
+                docker compose -f compose.yaml exec -T db dropdb -U odoo --if-exists frigo </dev/null || true
+                docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE \"$ARCHIVE_DB\" RENAME TO frigo" </dev/null || true
               elif [ "$NEW_EXISTS" != "1" ] && [ "$OLD_EXISTS" = "1" ]; then
-                docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE \"$ARCHIVE_DB\" RENAME TO frigo" || true
+                docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE \"$ARCHIVE_DB\" RENAME TO frigo" </dev/null || true
               fi
               docker compose -f compose.yaml up -d odoo || true
             fi
@@ -130,17 +130,17 @@ jobs:
           }
           trap ROLLBACK_CLEANUP EXIT
 
-          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='frigo' AND pid <> pg_backend_pid()"
-          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE frigo RENAME TO \"$ARCHIVE_DB\""
-          docker compose -f compose.yaml exec -T db createdb -U odoo -O odoo frigo
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='frigo' AND pid <> pg_backend_pid()" </dev/null
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE frigo RENAME TO \"$ARCHIVE_DB\"" </dev/null
+          docker compose -f compose.yaml exec -T db createdb -U odoo -O odoo frigo </dev/null
 
-          docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-entrypoint.sh -d frigo -i base --without-demo=all --stop-after-init --log-level=info
+          docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-entrypoint.sh -d frigo -i base --without-demo=all --stop-after-init --log-level=info </dev/null
 
           if [ -n "$ADMIN_HASH" ]; then
-            HAS_NEW_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')")"
+            HAS_NEW_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')")" </dev/null
             if [ "$HAS_NEW_PASSWORD_COLUMN" = "t" ]; then
               ADMIN_HASH_B64="$(printf '%s' "$ADMIN_HASH" | base64 | tr -d '\\n')"
-              docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -v ON_ERROR_STOP=1 -c "UPDATE res_users SET password = convert_from(decode('$ADMIN_HASH_B64','base64'),'UTF8') WHERE login='admin'"
+              docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -v ON_ERROR_STOP=1 -c "UPDATE res_users SET password = convert_from(decode('$ADMIN_HASH_B64','base64'),'UTF8') WHERE login='admin'" </dev/null
               echo "Existing administrator password retained."
             fi
           else
@@ -158,13 +158,13 @@ jobs:
           done
           test "$READY" = "1" || { docker compose -f compose.yaml logs --tail=120 odoo; echo "Odoo HTTP readiness failed."; exit 1; }
 
-          BASE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT state FROM ir_module_module WHERE name='base' LIMIT 1")"
+          BASE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT state FROM ir_module_module WHERE name='base' LIMIT 1")" </dev/null
           test "$BASE_STATE" = "installed"
-          ADMIN_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT 1 FROM res_users WHERE login='admin' LIMIT 1")"
+          ADMIN_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT 1 FROM res_users WHERE login='admin' LIMIT 1")" </dev/null
           test "$ADMIN_EXISTS" = "1"
-          CUSTOM_INSTALLED="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COUNT(*) FROM ir_module_module WHERE name IN ('frigo_management','sbiba_website') AND state='installed'")"
+          CUSTOM_INSTALLED="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COUNT(*) FROM ir_module_module WHERE name IN ('frigo_management','sbiba_website') AND state='installed'")" </dev/null
           test "$CUSTOM_INSTALLED" = "0"
-          ARCHIVE_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$ARCHIVE_DB'")"
+          ARCHIVE_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$ARCHIVE_DB'")" </dev/null
           test "$ARCHIVE_EXISTS" = "1"
 
           docker compose -f compose.yaml ps
