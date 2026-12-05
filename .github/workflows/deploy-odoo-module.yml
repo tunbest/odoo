@@ -1,0 +1,150 @@
+name: Deploy Odoo 19 addon
+
+on:
+  workflow_dispatch:
+    inputs:
+      module_name:
+        description: "Technical addon name (must match addons/<module_name>)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odoo19-production-addon-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate addon and deployment secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          MODULE_NAME: ${{ inputs.module_name }}
+        run: |
+          set -euo pipefail
+          [[ "$MODULE_NAME" =~ ^[a-zA-Z0-9_]+$ ]] || {
+            echo "::error::Invalid module name."
+            exit 1
+          }
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::GitHub secret missing: $name"
+              exit 1
+            fi
+          done
+          test -f "addons/$MODULE_NAME/__manifest__.py" || {
+            echo "::error::addons/$MODULE_NAME/__manifest__.py not found in this repository."
+            exit 1
+          }
+          test -f "addons/$MODULE_NAME/__init__.py"
+
+      - name: Configure SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Transfer addon to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          MODULE_NAME: ${{ inputs.module_name }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          tar -czf addon.tar.gz -C addons "$MODULE_NAME"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'test -d /root/odoo19 && test -w /tmp'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes addon.tar.gz "$VPS_USER@$VPS_HOST:/tmp/odoo-addon.tar.gz"
+
+      - name: Backup database, install addon and replace Odoo container
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          MODULE_NAME: ${{ inputs.module_name }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" "MODULE_NAME='$MODULE_NAME' bash -s" <<'REMOTE'
+          set -euo pipefail
+          cd /root/odoo19
+          MODULE_NAME="${MODULE_NAME:?missing module name}"
+          [[ "$MODULE_NAME" =~ ^[a-zA-Z0-9_]+$ ]]
+          TARGET_DB="frigo"
+
+          test -f compose.yaml
+          test -f config/odoo.conf
+          test -d /root/enterprise
+          test -f docker/odoo-with-extra-addons.sh
+          docker compose -f compose.yaml config -q
+          docker network inspect shared_network >/dev/null
+
+          # Ensure the existing production database is present; never create or switch databases.
+          docker compose -f compose.yaml up -d db
+          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$TARGET_DB'")"
+          test "$DB_EXISTS" = "1" || { echo "Production database frigo not found; aborting."; exit 1; }
+          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL")"
+          test "$ODOO_SCHEMA" = "t" || { echo "Database frigo is not an initialized Odoo database; aborting."; exit 1; }
+
+          BACKUP_DIR="/root/odoo19/backups"
+          install -d -m 700 "$BACKUP_DIR"
+          BACKUP_FILE="$BACKUP_DIR/frigo-before-${MODULE_NAME}-$(date +%Y%m%d-%H%M%S).dump"
+          docker compose -f compose.yaml exec -T db pg_dump -U odoo -d "$TARGET_DB" -Fc > "$BACKUP_FILE"
+          test -s "$BACKUP_FILE"
+          chmod 600 "$BACKUP_FILE"
+          echo "Database backup saved: $BACKUP_FILE"
+
+          # Replace only this addon directory; do not touch PostgreSQL or Docker volumes.
+          mkdir -p /root/odoo19/addons
+          rm -rf "/root/odoo19/addons/$MODULE_NAME"
+          tar -xzf /tmp/odoo-addon.tar.gz -C /root/odoo19/addons
+          rm -f /tmp/odoo-addon.tar.gz
+          test -f "/root/odoo19/addons/$MODULE_NAME/__manifest__.py"
+
+          # The addon is bind-mounted read-only into Odoo at /mnt/extra-addons.
+          docker compose -f compose.yaml up -d odoo
+          docker compose -f compose.yaml exec -T odoo test -f "/mnt/extra-addons/$MODULE_NAME/__manifest__.py"
+
+          MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1" 2>/dev/null || true)"
+          if [ "$MODULE_STATE" = "installed" ]; then
+            MODULE_ACTION="-u"
+          else
+            MODULE_ACTION="-i"
+          fi
+
+          docker compose -f compose.yaml stop odoo
+          if ! docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$MODULE_ACTION" "$MODULE_NAME" --stop-after-init; then
+            docker compose -f compose.yaml up -d odoo
+            echo "Addon install/update failed. Backup retained at $BACKUP_FILE"
+            exit 1
+          fi
+
+          # Recreate the Odoo container with the deployed addon mounted. PostgreSQL and volumes stay untouched.
+          docker compose -f compose.yaml up -d --force-recreate odoo
+          sleep 8
+          docker inspect -f '{{.State.Running}}' odoo19 | grep -qx true
+          MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1")"
+          test "$MODULE_STATE" = "installed" || {
+            echo "Addon state is '$MODULE_STATE', not installed. Backup retained at $BACKUP_FILE"
+            exit 1
+          }
+          docker compose -f compose.yaml ps
+          echo "SUCCESS: addon $MODULE_NAME installed in database $TARGET_DB; Odoo container recreated; PostgreSQL and volumes preserved. Backup: $BACKUP_FILE"
+          REMOTE
