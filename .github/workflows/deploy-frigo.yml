@@ -23,6 +23,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Build Frigo React frontend
+        run: |
+          set -euo pipefail
+          cd addons/frigo_management/frontend
+          npm install --no-audit --no-fund
+          npm run build
+          test -s ../static/lib/frigo_react/frigo_react.js
+          test -s ../static/lib/frigo_react/frigo_react.css
+
       - name: Validate module and SSH secrets
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
