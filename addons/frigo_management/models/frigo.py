@@ -408,10 +408,18 @@ class ResConfigSettings(models.TransientModel):
     frigo_company_email = fields.Char(string="E-mail")
     frigo_fiscal_id = fields.Char(string="Matricule fiscal")
     frigo_currency_symbol = fields.Char(string="Symbole monétaire", default="DT")
-    frigo_caution_per_crate = fields.Monetary(string="Caution par caisse", currency_field="company_currency_id")
+    # Dedicated currency field: company_currency_id is not defined on
+    # res.config.settings in a base-only installation.
+    frigo_currency_id = fields.Many2one(
+        "res.currency",
+        string="Devise",
+        related="company_id.currency_id",
+        readonly=True,
+    )
+    frigo_caution_per_crate = fields.Monetary(string="Caution par caisse", currency_field="frigo_currency_id")
     frigo_empty_crate_weight = fields.Float(string="Poids d'une caisse vide (kg)", digits=(16, 3))
     frigo_tax_rate = fields.Float(string="TVA par défaut (%)")
-    frigo_rent_per_crate_day = fields.Monetary(string="Loyer par caisse / jour", currency_field="company_currency_id")
+    frigo_rent_per_crate_day = fields.Monetary(string="Loyer par caisse / jour", currency_field="frigo_currency_id")
     frigo_total_available_crates = fields.Integer(string="Parc total de caisses")
 
     def get_values(self):
