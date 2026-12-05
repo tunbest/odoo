@@ -23,3 +23,5 @@ Les factures sont internes au module et non des account.move. La signature mobil
 Les changements de ce dossier sur la branche main déclenchent le workflow GitHub Actions « Deploy Odoo 19 addon ». La base ciblée est la base de production frigo.
 
 Déploiement production déclenché après correction du format de la clé SSH du workflow.
+
+Workflow SSH newline handling corrected.
