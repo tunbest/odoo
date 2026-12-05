@@ -1,178 +1,123 @@
-/* Frigo OWL workspace — visual language aligned with tunbest/stock */
+/* Frigo UI port of tunbest/stock React visual system, implemented in Odoo OWL/QWeb. */
 .o_frigo_dashboard {
-    --frigo-primary: #2563eb;
-    --frigo-ink: #172033;
-    --frigo-muted: #778196;
-    --frigo-line: #e8edf5;
+    --frigo-blue: #2563eb;
+    --frigo-ink: #1f2937;
+    --frigo-muted: #6b7280;
+    --frigo-line: #e5e7eb;
     min-height: 100%;
-    padding: clamp(18px, 3vw, 34px);
+    padding: 28px clamp(16px, 2.2vw, 34px) 36px;
     color: var(--frigo-ink);
-    background: #f5f7fb;
+    background: #f3f4f6;
     font-family: inherit;
 
-    &__hero {
+    &__pagehead {
         display: flex;
         align-items: center;
         justify-content: space-between;
-        gap: 24px;
-        margin: 0 auto 26px;
+        gap: 20px;
         max-width: 1500px;
-        padding: 28px 30px;
-        color: #fff;
-        border-radius: 18px;
-        background: linear-gradient(115deg, #172b4d 0%, #1d4ed8 68%, #3984ef 100%);
-        box-shadow: 0 12px 30px rgba(37, 99, 235, .16);
-
-        h1 { margin: 9px 0 6px; color: #fff; font-size: clamp(23px, 3vw, 31px); font-weight: 750; letter-spacing: -.7px; }
-        p { margin: 0; color: rgba(255,255,255,.78); font-size: 14px; }
+        margin: 0 auto 25px;
+        h1 { margin: 0; color: #1f2937; font-size: 25px; line-height: 1.25; font-weight: 750; letter-spacing: -.55px; }
+        p { margin: 6px 0 0; color: #6b7280; font-size: 13px; }
     }
-
-    &__eyebrow, .o_frigo_panel__eyebrow {
-        color: #93c5fd;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 1.4px;
+    &__refresh {
+        padding: 9px 13px; color: #374151; background: #fff; border: 1px solid #e5e7eb;
+        border-radius: 9px; font-size: 12px; font-weight: 700; transition: all .18s ease;
+        &:hover { color: #1d4ed8; border-color: #bfdbfe; background: #eff6ff; }
+        .fa { margin-right: 6px; }
     }
-
-    &__primary {
-        flex: 0 0 auto;
-        padding: 11px 16px;
-        color: #1d4ed8;
-        background: #fff;
-        border: 0;
-        border-radius: 9px;
-        font-weight: 700;
-        box-shadow: 0 4px 12px rgba(15, 23, 42, .12);
-        &:hover { color: #1e40af; background: #eff6ff; }
-        .fa { margin-right: 7px; }
-    }
-
     &__metrics {
-        display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 16px;
-        max-width: 1500px;
-        margin: 0 auto 20px;
+        display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px;
+        max-width: 1500px; margin: 0 auto 22px;
     }
-
     .o_frigo_metric {
-        display: flex;
-        min-width: 0;
-        flex-direction: column;
-        align-items: flex-start;
-        padding: 19px 20px;
-        text-align: left;
-        background: #fff;
-        border: 1px solid var(--frigo-line);
-        border-radius: 14px;
-        box-shadow: 0 2px 7px rgba(15, 23, 42, .025);
+        display: flex; min-width: 0; flex-direction: column; align-items: flex-start;
+        padding: 19px 20px; text-align: left; background: #fff; border: 1px solid #f0f1f4;
+        border-radius: 15px; box-shadow: 0 1px 3px rgba(15,23,42,.05);
         transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
-        &:hover { transform: translateY(-3px); border-color: #cbd9f5; box-shadow: 0 10px 24px rgba(15, 23, 42, .07); }
+        &:hover { transform: translateY(-2px); border-color: #dbeafe; box-shadow: 0 8px 22px rgba(15,23,42,.08); }
         &__top { display: flex; width: 100%; align-items: center; justify-content: space-between; }
-        &__icon { display: grid; width: 39px; height: 39px; place-items: center; border-radius: 11px; font-size: 17px; }
-        &__arrow { color: #c1c9d6; font-size: 12px; }
-        &__value { margin-top: 17px; color: #172033; font-size: 29px; line-height: 1; font-weight: 800; }
-        &__label { margin-top: 8px; color: #354158; font-size: 13px; font-weight: 700; }
-        &__hint { margin-top: 4px; color: #8993a5; font-size: 11px; }
+        &__icon { display: grid; width: 43px; height: 43px; place-items: center; border-radius: 12px; font-size: 18px; }
+        &__arrow { color: #c4cbd5; font-size: 11px; }
+        &__label { margin-top: 16px; color: #7b8494; font-size: 10px; font-weight: 750; letter-spacing: .065em; text-transform: uppercase; }
+        &__value { margin-top: 5px; color: #111827; font-size: clamp(20px, 2vw, 27px); line-height: 1.15; font-weight: 800; letter-spacing: -.5px; }
+        &__hint { margin-top: 5px; color: #9aa2af; font-size: 10px; }
         &--blue .o_frigo_metric__icon { color: #2563eb; background: #eff6ff; }
         &--violet .o_frigo_metric__icon { color: #7c3aed; background: #f3e8ff; }
+        &--rose .o_frigo_metric__icon { color: #e11d48; background: #fff1f2; }
         &--amber .o_frigo_metric__icon { color: #d97706; background: #fffbeb; }
         &--green .o_frigo_metric__icon { color: #059669; background: #ecfdf5; }
     }
-
-    &__content {
-        display: grid;
-        grid-template-columns: minmax(0, 1.8fr) minmax(270px, .9fr);
-        gap: 18px;
-        max-width: 1500px;
-        margin: 0 auto;
+    &__charts {
+        display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px;
+        max-width: 1500px; margin: 0 auto 20px;
     }
-
     .o_frigo_panel {
-        min-width: 0;
-        padding: 22px;
-        background: #fff;
-        border: 1px solid var(--frigo-line);
-        border-radius: 14px;
-        box-shadow: 0 2px 7px rgba(15, 23, 42, .025);
-        h2 { margin: 5px 0 0; color: #1c273b; font-size: 17px; font-weight: 750; }
-        &__eyebrow { color: #8a96aa; }
-        &__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 19px; }
+        min-width: 0; padding: 22px; background: #fff; border: 1px solid #f0f1f4;
+        border-radius: 15px; box-shadow: 0 1px 3px rgba(15,23,42,.05);
+        h2 { margin: 5px 0 0; color: #1f2937; font-size: 16px; font-weight: 750; }
+        &__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+        &__eyebrow { color: #9aa2af; font-size: 9px; font-weight: 800; letter-spacing: 1.1px; }
+        &__total { padding: 6px 9px; color: #2563eb; background: #eff6ff; border-radius: 7px; font-size: 10px; font-weight: 750; }
     }
-
-    &__link {
-        padding: 7px 9px;
-        color: var(--frigo-primary);
-        background: #eff6ff;
-        border: 0;
-        border-radius: 7px;
-        font-size: 11px;
-        font-weight: 700;
-        .fa { margin-left: 5px; }
+    .o_frigo_chart { display: flex; min-height: 205px; align-items: center; justify-content: space-around; gap: 22px; }
+    .o_frigo_donut {
+        display: grid; width: 178px; height: 178px; flex: 0 0 178px; place-items: center; border-radius: 50%;
+        position: relative; box-shadow: inset 0 0 0 1px rgba(15,23,42,.04);
+        &::before { position: absolute; width: 112px; height: 112px; content: ""; background: #fff; border-radius: 50%; }
+        &__center { z-index: 1; display: flex; flex-direction: column; align-items: center; }
+        strong { color: #1f2937; font-size: 23px; font-weight: 800; }
+        small { margin-top: 2px; color: #9ca3af; font-size: 9px; font-weight: 800; letter-spacing: .8px; }
     }
-
+    .o_frigo_legend { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 11px;
+        &__item { display: grid; grid-template-columns: 9px minmax(55px,1fr) auto auto; align-items: center; gap: 8px; }
+        &__dot { width: 8px; height: 8px; border-radius: 50%; }
+        &__name { overflow: hidden; color: #667085; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+        strong { color: #344054; font-size: 11px; font-weight: 750; }
+        small { min-width: 35px; color: #98a2b3; font-size: 9px; text-align: right; }
+    }
+    .o_frigo_chart__empty { color: #9ca3af; font-size: 12px; text-align: center; }
+    &__bottom {
+        display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(270px, .9fr); gap: 18px;
+        max-width: 1500px; margin: 0 auto;
+    }
+    &__link { padding: 7px 9px; color: #2563eb; background: #eff6ff; border: 0; border-radius: 7px; font-size: 10px; font-weight: 750; .fa { margin-left: 5px; } }
     .o_frigo_table_wrap { overflow-x: auto; }
-    .o_frigo_table {
-        width: 100%;
-        border-collapse: collapse;
-        white-space: nowrap;
-        th { padding: 11px 10px; color: #8792a5; background: #f8fafc; border-bottom: 1px solid var(--frigo-line); font-size: 10px; font-weight: 800; letter-spacing: .6px; text-align: left; text-transform: uppercase; }
-        td { padding: 13px 10px; color: #596579; border-bottom: 1px solid #f0f3f8; font-size: 12px; }
+    .o_frigo_table { width: 100%; border-collapse: collapse; white-space: nowrap;
+        th { padding: 11px 10px; color: #8792a5; background: #f8fafc; border-bottom: 1px solid #e5e7eb; font-size: 9px; font-weight: 800; letter-spacing: .6px; text-align: left; text-transform: uppercase; }
+        td { padding: 13px 10px; color: #596579; border-bottom: 1px solid #f1f3f6; font-size: 11px; }
         tbody tr { cursor: pointer; transition: background .15s ease; &:hover { background: #f8fbff; } &:last-child td { border-bottom: 0; } }
         &__ref { color: #2459c5 !important; font-weight: 750; }
     }
-
-    .o_frigo_state { display: inline-flex; padding: 4px 8px; border-radius: 20px; font-size: 10px; font-weight: 750;
+    .o_frigo_state { display: inline-flex; padding: 4px 8px; border-radius: 20px; font-size: 9px; font-weight: 750;
         &--done { color: #047857; background: #d1fae5; }
         &--draft { color: #a16207; background: #fef3c7; }
         &--cancel { color: #b91c1c; background: #fee2e2; }
     }
-
     .o_frigo_shortcut {
-        display: flex;
-        width: 100%;
-        align-items: center;
-        gap: 12px;
-        padding: 14px 0;
-        text-align: left;
-        background: transparent;
-        border: 0;
-        border-bottom: 1px solid #f0f2f6;
+        display: flex; width: 100%; align-items: center; gap: 12px; padding: 14px 0; text-align: left;
+        background: transparent; border: 0; border-bottom: 1px solid #f0f2f6;
         &:last-child { border-bottom: 0; }
         > span:nth-child(2) { display: flex; min-width: 0; flex: 1; flex-direction: column; }
-        strong { color: #344057; font-size: 12px; font-weight: 750; }
-        small { margin-top: 3px; color: #8b95a6; font-size: 10px; }
-        > .fa { color: #aab4c3; font-size: 11px; }
-        &:hover strong { color: var(--frigo-primary); }
-        &__icon { display: grid; width: 37px; height: 37px; flex: 0 0 auto; place-items: center; color: #2563eb; background: #eff6ff; border-radius: 10px; font-size: 15px; }
+        strong { color: #344057; font-size: 11px; font-weight: 750; }
+        small { margin-top: 3px; color: #8b95a6; font-size: 9px; }
+        > .fa { color: #aab4c3; font-size: 10px; }
+        &:hover strong { color: #2563eb; }
+        &__icon { display: grid; width: 37px; height: 37px; flex: 0 0 auto; place-items: center; color: #2563eb; background: #eff6ff; border-radius: 10px; font-size: 14px; }
     }
-
-    &__loading, &__empty {
-        display: flex;
-        min-height: 110px;
-        align-items: center;
-        justify-content: center;
-        gap: 10px;
-        color: #8993a5;
-        font-size: 13px;
-    }
-    .o_frigo_empty { display: flex; min-height: 180px; flex-direction: column; align-items: center; justify-content: center; gap: 7px; color: #9aa4b4; font-size: 12px;
-        .fa { margin-bottom: 5px; font-size: 25px; color: #c5ceda; }
-        strong { color: #596579; font-size: 13px; }
-    }
+    &__loading, .o_frigo_empty { display: flex; min-height: 150px; align-items: center; justify-content: center; gap: 10px; color: #8993a5; font-size: 12px; }
+    .o_frigo_empty { flex-direction: column; gap: 7px; .fa { font-size: 24px; color: #c5ceda; } strong { color: #596579; font-size: 12px; } }
     &__error { max-width: 1500px; margin: 0 auto 18px; }
-
-    @media (max-width: 1050px) {
-        &__metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        &__content { grid-template-columns: 1fr; }
-    }
-    @media (max-width: 640px) {
-        padding: 12px;
-        &__hero { align-items: flex-start; flex-direction: column; padding: 22px 18px; }
-        &__primary { width: 100%; }
-        &__metrics { gap: 10px; }
-        .o_frigo_metric { padding: 15px; &__value { font-size: 25px; } &__label { font-size: 11px; } }
+    @media (max-width: 1250px) { &__metrics { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+    @media (max-width: 1000px) { &__charts, &__bottom { grid-template-columns: 1fr; } }
+    @media (max-width: 700px) {
+        padding: 16px 10px 24px;
+        &__metrics { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+        .o_frigo_metric { padding: 14px; &__value { font-size: 21px; } &__hint { line-height: 1.35; } }
         .o_frigo_panel { padding: 16px; }
+        .o_frigo_chart { flex-direction: column; padding: 8px 0; }
+        .o_frigo_legend { width: 100%; }
         .o_frigo_table { min-width: 650px; }
+        &__pagehead h1 { font-size: 21px; }
     }
 }
