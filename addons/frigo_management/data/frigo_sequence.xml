@@ -1,0 +1,6 @@
+<odoo noupdate="1">
+  <record id="seq_frigo_movement" model="ir.sequence"><field name="name">Mouvement Frigo</field><field name="code">frigo.movement</field><field name="prefix">MVT/%(year)s/</field><field name="padding">5</field></record>
+  <record id="seq_frigo_contract" model="ir.sequence"><field name="name">Contrat Frigo</field><field name="code">frigo.contract</field><field name="prefix">CTR/%(year)s/</field><field name="padding">5</field></record>
+  <record id="seq_frigo_invoice" model="ir.sequence"><field name="name">Facture Frigo</field><field name="code">frigo.invoice</field><field name="prefix">FAC/%(year)s/</field><field name="padding">5</field></record>
+  <record id="seq_frigo_payment" model="ir.sequence"><field name="name">Règlement Frigo</field><field name="code">frigo.payment</field><field name="prefix">REG/%(year)s/</field><field name="padding">5</field></record>
+</odoo>
