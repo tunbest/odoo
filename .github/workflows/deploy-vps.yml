@@ -52,7 +52,7 @@ jobs:
           set -eu
           PORT="${VPS_PORT:-22}"
           install -m 700 -d ~/.ssh
-          printf '%s\\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           # Trust the host key discovered at connection time; no VPS_KNOWN_HOSTS secret needed.
           ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
@@ -69,15 +69,15 @@ jobs:
         run: |
           set -eu
           PORT="${VPS_PORT:-22}"
-          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
-            "$VPS_USER@$VPS_HOST" \\
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" \
             'mkdir -p /root/odoo19/site'
-          scp -i ~/.ssh/id_ed25519 -P "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
             compose.yaml "$VPS_USER@$VPS_HOST:/root/odoo19/compose.yaml"
-          tar -czf - site | ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
+          tar -czf - site | ssh -i ~/.ssh/id_ed25519 -p "$PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" 'tar -xzf - -C /root/odoo19'
 
       - name: Deploy Odoo 19 and SBIBA
@@ -88,8 +88,8 @@ jobs:
         run: |
           set -eu
           PORT="${VPS_PORT:-22}"
-          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
           set -euo pipefail
           cd /root/odoo19
