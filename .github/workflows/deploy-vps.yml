@@ -1,4 +1,4 @@
-name: Deploy Odoo 19 to VPS
+name: Deploy Odoo 19 and SBIBA static site to VPS
 
 on:
   push:
@@ -7,6 +7,7 @@ on:
     paths:
       - "compose.yaml"
       - "config/**"
+      - "site/**"
       - ".github/workflows/deploy-vps.yml"
   workflow_dispatch:
 
@@ -19,13 +20,13 @@ concurrency:
 
 jobs:
   deploy:
-    name: Deploy Odoo 19 Compose stack
+    name: Deploy Odoo 19 and SBIBA website
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Validate VPS secrets and compose file
+      - name: Validate VPS secrets and deployment files
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -39,6 +40,8 @@ jobs:
             fi
           done
           test -f compose.yaml
+          test -f site/index.html
+          test -f site/styles.css
 
       - name: Configure SSH
         env:
@@ -49,7 +52,7 @@ jobs:
           set -eu
           PORT="${VPS_PORT:-22}"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           # Trust the host key discovered at connection time; no VPS_KNOWN_HOSTS secret needed.
           ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
@@ -58,7 +61,7 @@ jobs:
       - name: Validate Compose configuration
         run: docker compose -f compose.yaml config -q
 
-      - name: Copy Compose file to /root/odoo19
+      - name: Copy Compose file and SBIBA website
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -66,15 +69,18 @@ jobs:
         run: |
           set -eu
           PORT="${VPS_PORT:-22}"
-          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \
-            "$VPS_USER@$VPS_HOST" \
-            'mkdir -p /root/odoo19'
-          scp -i ~/.ssh/id_ed25519 -P "$PORT" \
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
+            "$VPS_USER@$VPS_HOST" \\
+            'mkdir -p /root/odoo19/site'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" \\
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
             compose.yaml "$VPS_USER@$VPS_HOST:/root/odoo19/compose.yaml"
+          tar -czf - site | ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
+            "$VPS_USER@$VPS_HOST" 'tar -xzf - -C /root/odoo19'
 
-      - name: Deploy Odoo 19
+      - name: Deploy Odoo 19 and SBIBA
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
@@ -82,8 +88,8 @@ jobs:
         run: |
           set -eu
           PORT="${VPS_PORT:-22}"
-          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \
-            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \\
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \\
             "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
           set -euo pipefail
           cd /root/odoo19
@@ -94,6 +100,10 @@ jobs:
           }
           test -f /root/odoo19/config/odoo.conf || {
             echo "::error::Missing /root/odoo19/config/odoo.conf"
+            exit 1
+          }
+          test -f /root/odoo19/site/index.html || {
+            echo "::error::Missing SBIBA static website files"
             exit 1
           }
           docker network inspect shared_network >/dev/null 2>&1 || {
