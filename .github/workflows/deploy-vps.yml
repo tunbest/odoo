@@ -137,15 +137,15 @@ jobs:
           # The production target is fixed and checked. Never create or select another database.
           TARGET_DB="frigo"
           docker compose -f compose.yaml up -d db
-          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$TARGET_DB'")"
+          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$TARGET_DB'" </dev/null)"
           test "$DB_EXISTS" = "1" || { echo "Production database frigo not found; aborting."; exit 1; }
-          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL")"
+          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL" </dev/null)"
           test "$ODOO_SCHEMA" = "t" || { echo "Database frigo is not an initialized Odoo database; aborting."; exit 1; }
 
           BACKUP_DIR="/root/odoo19/backups"
           install -d -m 700 "$BACKUP_DIR"
           BACKUP_FILE="$BACKUP_DIR/frigo-before-deploy-$(date +%Y%m%d-%H%M%S).dump"
-          docker compose -f compose.yaml exec -T db pg_dump -U odoo -d "$TARGET_DB" -Fc > "$BACKUP_FILE"
+          docker compose -f compose.yaml exec -T db pg_dump -U odoo -d "$TARGET_DB" -Fc </dev/null > "$BACKUP_FILE"
           test -s "$BACKUP_FILE"
           chmod 600 "$BACKUP_FILE"
           echo "Verified database backup: $BACKUP_FILE"
@@ -165,19 +165,19 @@ jobs:
 
           for MODULE_NAME in $MODULES; do
             [[ "$MODULE_NAME" =~ ^[A-Za-z0-9_]+$ ]] || { echo "Invalid addon name: $MODULE_NAME"; exit 1; }
-            docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash -lc "test -f '/mnt/extra-addons/$MODULE_NAME/__manifest__.py'" || {
+            docker compose -f compose.yaml run --rm --no-deps -T odoo /bin/bash -lc "test -f '/mnt/extra-addons/$MODULE_NAME/__manifest__.py'" </dev/null || {
               echo "Addon $MODULE_NAME is not packaged in the image."
               exit 1
             }
 
-            MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1" 2>/dev/null || true)"
+            MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1" </dev/null 2>/dev/null || true)"
             if [ "$MODULE_STATE" = "installed" ]; then
               ACTION="-u"
             else
               ACTION="-i"
             fi
             echo "Applying addon $MODULE_NAME with $ACTION (previous state: ${MODULE_STATE:-not registered})."
-            docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$ACTION" "$MODULE_NAME" --stop-after-init --log-level=info
+            docker compose -f compose.yaml run --rm --no-deps -T odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$ACTION" "$MODULE_NAME" --stop-after-init --log-level=info </dev/null
           done
 
           # Recreate only the Odoo application container from the newly built image.
@@ -199,20 +199,20 @@ jobs:
           docker inspect -f '{{.State.Running}}' odoo19 | grep -qx true
 
           for MODULE_NAME in $MODULES; do
-            MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1")"
+            MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1" </dev/null)"
             echo "Final state $MODULE_NAME: $MODULE_STATE"
             test "$MODULE_STATE" = "installed"
           done
 
           # Guard the existing SBIBA website against accidental loss during deployment.
-          SBIBA_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
+          SBIBA_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" </dev/null 2>/dev/null || true)"
           if [ "$SBIBA_STATE" = "installed" ]; then
-            PAGE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT p.is_published::text || '|' || COALESCE(p.url, '') || '|' || COALESCE(v.key, '') FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home' JOIN ir_ui_view v ON v.id=p.view_id")"
+            PAGE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT p.is_published::text || '|' || COALESCE(p.url, '') || '|' || COALESCE(v.key, '') FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home' JOIN ir_ui_view v ON v.id=p.view_id" </dev/null)"
             echo "SBIBA homepage: $PAGE_STATE"
             test "$PAGE_STATE" = "true|/|sbiba_website.page_home"
           fi
 
           docker compose -f compose.yaml ps
-          echo "SUCCESS: fresh Odoo image deployed; database frigo preserved; updated addons installed; PostgreSQL volumes untouched; backup=$BACKUP_FILE"
+          echo "DEPLOYMENT_POSTCHECK: Odoo HTTP ready; database frigo verified; SBIBA homepage verified when installed; backup=$BACKUP_FILE"\n          echo "SUCCESS: fresh Odoo image deployed; database frigo preserved; updated addons installed; PostgreSQL volumes untouched; backup=$BACKUP_FILE"
           trap - EXIT
           REMOTE
