@@ -49,12 +49,19 @@ jobs:
           echo "=== COMPOSE STATUS ==="
           docker compose -f compose.yaml ps
           echo "=== DATABASES ==="
-          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT datname FROM pg_database WHERE datistemplate=false ORDER BY datname"
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT datname FROM pg_database WHERE datistemplate=false ORDER BY datname" </dev/null
           echo "=== FRIGO MODULE STATE ==="
-          if docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'" | grep -q 1; then
-            docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT name || ':' || state FROM ir_module_module WHERE name IN ('base','frigo_management','sbiba_website') ORDER BY name"
-            docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT 'admin=' || COALESCE(string_agg(login,','),'missing') FROM res_users WHERE login='admin'"
+          if docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'" </dev/null | grep -q 1; then
+            docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT name || ':' || state FROM ir_module_module WHERE name IN ('base','frigo_management','sbiba_website') ORDER BY name" </dev/null
+            docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT 'admin=' || COALESCE(string_agg(login,','),'missing') FROM res_users WHERE login='admin'" </dev/null
           fi
           echo "=== HTTP ==="
           curl -sS -o /dev/null -w "HTTP %{http_code}\n" http://127.0.0.1:8069/web/login || true
           REMOTE
+
+      - name: Check public Odoo login URL
+        run: |
+          set -euo pipefail
+          HTTP_CODE="$(curl --location --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 30 https://erp.tfsn.dev/web/login || true)"
+          echo "Public Odoo login HTTP status: ${HTTP_CODE:-unreachable}"
+          [[ "$HTTP_CODE" == "200" ]]
