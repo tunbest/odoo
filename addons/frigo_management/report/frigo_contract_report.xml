@@ -1,0 +1,26 @@
+<odoo>
+  <record id="action_report_frigo_contract" model="ir.actions.report">
+    <field name="name">Contrat Frigo</field><field name="model">frigo.contract</field>
+    <field name="report_type">qweb-pdf</field><field name="report_name">frigo_management.report_frigo_contract</field>
+    <field name="report_file">frigo_management.report_frigo_contract</field>
+    <field name="print_report_name">'Contrat - %s' % (object.name)</field>
+  </record>
+  <template id="report_frigo_contract">
+    <t t-call="web.html_container"><t t-foreach="docs" t-as="o"><t t-call="web.external_layout">
+      <div class="page">
+        <h2 class="text-center">CONTRAT DE <span t-esc="dict(o._fields['contract_type'].selection).get(o.contract_type)"/></h2>
+        <p><strong>Référence :</strong> <span t-field="o.name"/> <strong>Date :</strong> <span t-field="o.date"/></p>
+        <h4>Parties contractantes</h4><p><strong>Prestataire :</strong> <span t-esc="o.env.company.name"/></p>
+        <p><strong>Client :</strong> <span t-field="o.partner_id.name"/></p><p><strong>CIN :</strong> <span t-field="o.partner_id.frigo_cin"/></p>
+        <h4>Objet</h4><p>Le présent contrat porte sur <strong><span t-field="o.crate_qty"/> caisse(s)</strong> pour une durée de <strong><span t-field="o.period"/></strong>.</p>
+        <h4>Conditions financières</h4><table class="table table-sm table-bordered"><tbody>
+          <tr><td>Caution</td><td class="text-end"><span t-field="o.deposit_amount"/></td></tr>
+          <tr><td>Avance</td><td class="text-end"><span t-field="o.advance_amount"/></td></tr>
+        </tbody></table>
+        <p>Le client s'engage à restituer les caisses dans leur état initial, sous réserve de l'usure normale.</p>
+        <div class="row mt-5"><div class="col-6 text-center">Le prestataire<br/><br/><br/>________________________</div><div class="col-6 text-center">Le client<br/><br/><t t-if="o.signature"><img t-att-src="image_data_uri(o.signature)" style="max-height:80px; max-width:180px;"/></t><t t-else="">________________________</t></div></div>
+        <p class="mt-4 text-muted">Statut : <span t-field="o.state"/> <t t-if="o.signed_at"> — Signé le <span t-field="o.signed_at"/></t></p>
+      </div>
+    </t></t></t>
+  </template>
+</odoo>
