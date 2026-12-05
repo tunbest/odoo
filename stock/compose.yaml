@@ -1,0 +1,56 @@
+services:
+  stock-db:
+    image: postgres:16-alpine
+    container_name: stock-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_DATABASE:-stock}
+      POSTGRES_USER: ${DB_USER:-stock_app}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+    volumes:
+      - stock-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-stock_app} -d ${DB_DATABASE:-stock}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - stock-internal
+
+  stock-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: tunbest-stock:latest
+    container_name: stock-app
+    restart: unless-stopped
+    depends_on:
+      stock-db:
+        condition: service_healthy
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3500
+      DB_HOST: stock-db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:-stock_app}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
+      DB_DATABASE: ${DB_DATABASE:-stock}
+    ports:
+      - "3500:3500"
+    networks:
+      - stock-internal
+      - shared_network
+
+volumes:
+  stock-postgres-data:
+    name: stock-postgres-data
+
+networks:
+  stock-internal:
+    name: stock-internal
+    internal: true
+  shared_network:
+    external: true
+    name: shared_network

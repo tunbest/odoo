@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - ".github/trigger-stock-deploy.txt"
+      - "stock/**"
   workflow_dispatch:
 
 permissions:
@@ -18,24 +19,20 @@ jobs:
   deploy-stock:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout Stock application
+      - name: Checkout monorepo
         uses: actions/checkout@v4
-        with:
-          repository: tunbest/stock
-          ref: main
-          path: stock-src
 
       - name: Validate Stock build
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: stock-src/package-lock.json
+          cache-dependency-path: stock/package-lock.json
       - name: Install dependencies
-        working-directory: stock-src
+        working-directory: stock
         run: npm install --no-audit --no-fund
       - name: Build frontend and backend
-        working-directory: stock-src
+        working-directory: stock
         run: npm run build
 
       - name: Configure VPS SSH
@@ -59,7 +56,7 @@ jobs:
       - name: Package Stock application
         run: |
           set -euo pipefail
-          tar --exclude=.git --exclude=node_modules --exclude=dist --exclude=.env -czf stock-source.tar.gz -C stock-src .
+          tar --exclude=.git --exclude=node_modules --exclude=dist --exclude=.env -czf stock-source.tar.gz -C stock .
       - name: Transfer application to VPS
         env:
           VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}

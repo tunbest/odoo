@@ -1,0 +1,49 @@
+name: Stock app CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "stock/**"
+      - ".github/workflows/stock-ci.yml"
+  pull_request:
+    paths:
+      - "stock/**"
+      - ".github/workflows/stock-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stock-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Install and build Stock
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: stock/package-lock.json
+
+      - name: Install locked dependencies
+        working-directory: stock
+        run: npm ci --no-audit --no-fund
+
+      - name: Build frontend and backend
+        working-directory: stock
+        run: npm run build
+
+      - name: Verify build artifacts
+        run: |
+          test -s stock/dist/index.html
+          test -s stock/dist/server.cjs
+          echo "Stock build artifacts are present."
