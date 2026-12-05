@@ -37,6 +37,17 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Build Frigo React frontend when addon is present
+        run: |
+          set -euo pipefail
+          if [ -f addons/frigo_management/frontend/package.json ]; then
+            cd addons/frigo_management/frontend
+            npm install --no-audit --no-fund
+            npm run build
+            test -s ../static/lib/frigo_react/frigo_react.js
+            test -s ../static/lib/frigo_react/frigo_react.css
+          fi
+
       - name: Detect and validate changed addons
         id: changed
         env:
