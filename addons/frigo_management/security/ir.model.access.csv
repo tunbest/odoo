@@ -1,0 +1,15 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_frigo_room_user,frigo.room user,model_frigo_room,group_frigo_user,1,0,0,0
+access_frigo_location_user,frigo.location user,model_frigo_location,group_frigo_user,1,0,0,0
+access_frigo_movement_user,frigo.movement user,model_frigo_movement,group_frigo_user,1,1,1,0
+access_frigo_contract_user,frigo.contract user,model_frigo_contract,group_frigo_user,1,1,1,0
+access_frigo_invoice_user,frigo.invoice user,model_frigo_invoice,group_frigo_user,1,0,0,0
+access_frigo_payment_user,frigo.payment user,model_frigo_payment,group_frigo_user,1,1,1,0
+access_frigo_room_manager,frigo.room manager,model_frigo_room,group_frigo_manager,1,1,1,1
+access_frigo_location_manager,frigo.location manager,model_frigo_location,group_frigo_manager,1,1,1,1
+access_frigo_movement_manager,frigo.movement manager,model_frigo_movement,group_frigo_manager,1,1,1,1
+access_frigo_contract_manager,frigo.contract manager,model_frigo_contract,group_frigo_manager,1,1,1,1
+access_frigo_invoice_manager,frigo.invoice manager,model_frigo_invoice,group_frigo_manager,1,1,1,1
+access_frigo_payment_manager,frigo.payment manager,model_frigo_payment,group_frigo_manager,1,1,1,1
+access_frigo_audit_user,frigo.audit user,model_frigo_audit,group_frigo_user,1,0,0,0
+access_frigo_audit_manager,frigo.audit manager,model_frigo_audit,group_frigo_manager,1,0,0,0
