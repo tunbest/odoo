@@ -1,0 +1,113 @@
+/* Frigo back-office visual system aligned with tunbest/stock.
+   Scoped to Frigo views so the rest of the Odoo backend is untouched. */
+:root {
+  --frigo-blue: #2563eb;
+  --frigo-blue-dark: #1d4ed8;
+  --frigo-blue-soft: #eff6ff;
+  --frigo-surface: #ffffff;
+  --frigo-page: #f3f4f6;
+  --frigo-border: #e5e7eb;
+  --frigo-text: #1f2937;
+  --frigo-muted: #6b7280;
+}
+.o_action_manager:has(.o_frigo_list),
+.o_action_manager:has(.o_frigo_form) {
+  background: var(--frigo-page);
+}
+.o_frigo_list {
+  --ListRenderer-thead-bg-color: #f8fafc;
+  background: var(--frigo-surface);
+  border: 1px solid var(--frigo-border);
+  border-radius: 14px;
+  overflow: hidden;
+  box-shadow: 0 1px 3px rgb(15 23 42 / 5%);
+}
+.o_frigo_list .o_list_table thead th {
+  color: #64748b;
+  background: #f8fafc;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  border-bottom: 1px solid var(--frigo-border);
+  padding-top: 13px;
+  padding-bottom: 13px;
+}
+.o_frigo_list .o_list_table tbody td {
+  color: var(--frigo-text);
+  padding-top: 12px;
+  padding-bottom: 12px;
+  border-color: #f1f5f9;
+}
+.o_frigo_list .o_list_table tbody tr:hover > td {
+  background: #f8fbff;
+}
+.o_frigo_form {
+  color: var(--frigo-text);
+}
+.o_frigo_form .o_form_sheet_bg {
+  background: var(--frigo-page);
+}
+.o_frigo_form .o_form_sheet {
+  max-width: 1180px;
+  margin: 20px auto;
+  padding: 28px 32px;
+  border: 1px solid var(--frigo-border);
+  border-radius: 16px;
+  box-shadow: 0 2px 8px rgb(15 23 42 / 5%);
+}
+.o_frigo_form .oe_title h1,
+.o_frigo_form .oe_title .o_field_widget {
+  color: #111827;
+  font-weight: 750;
+}
+.o_frigo_form .o_notebook .nav-link.active {
+  color: var(--frigo-blue-dark);
+  border-bottom: 2px solid var(--frigo-blue);
+  font-weight: 700;
+}
+.o_frigo_form .o_group .o_form_label {
+  color: #64748b;
+  font-weight: 600;
+}
+.o_frigo_form .o_field_widget input:focus,
+.o_frigo_form .o_field_widget textarea:focus,
+.o_frigo_form .o_field_widget select:focus {
+  border-color: var(--frigo-blue);
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+.o_frigo_form .btn-primary,
+.o_frigo_list + .o_control_panel .btn-primary {
+  background: var(--frigo-blue);
+  border-color: var(--frigo-blue);
+  border-radius: 9px;
+  font-weight: 650;
+}
+.o_frigo_form .btn-primary:hover,
+.o_frigo_list + .o_control_panel .btn-primary:hover {
+  background: var(--frigo-blue-dark);
+  border-color: var(--frigo-blue-dark);
+}
+.o_frigo_form .o_statusbar_status .o_arrow_button.o_arrow_button_current {
+  color: var(--frigo-blue-dark);
+  border-color: var(--frigo-blue);
+}
+.o_frigo_form .o_field_statusbar .o_arrow_button_current {
+  background: var(--frigo-blue-soft);
+}
+.o_frigo_form .o_chatter,
+.o_frigo_form .oe_chatter {
+  max-width: 1180px;
+  margin: 0 auto;
+}
+.o_frigo_list .o_list_record_selector,
+.o_frigo_list .o_list_button {
+  color: var(--frigo-blue);
+}
+@media (max-width: 767px) {
+  .o_frigo_form .o_form_sheet {
+    margin: 8px;
+    padding: 16px;
+    border-radius: 12px;
+  }
+}
