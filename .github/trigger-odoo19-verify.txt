@@ -1,1 +1,1 @@
-Read-only verify after rollback: active frigo database, original Odoo and public login.
+Read-only verify restored Odoo user accounts and data.
