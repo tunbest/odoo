@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+    <t t-name="frigo_management.FrigoDashboard" owl="1">
+        <main class="o_frigo_dashboard">
+            <section class="o_frigo_dashboard__hero">
+                <div>
+                    <div class="o_frigo_dashboard__eyebrow"><i class="fa fa-snowflake-o"/> ESPACE DE GESTION</div>
+                    <h1>Bonjour, bienvenue dans Frigo</h1>
+                    <p>Suivez vos stocks, vos chambres froides et vos opérations en un seul endroit.</p>
+                </div>
+                <button class="btn o_frigo_dashboard__primary" t-on-click="() => this.openAction('frigo_management.action_frigo_movements')">
+                    <i class="fa fa-plus"/> Nouveau mouvement
+                </button>
+            </section>
+
+            <section class="o_frigo_dashboard__metrics" t-if="!state.loading">
+                <t t-foreach="state.metrics" t-as="metric" t-key="metric.label">
+                    <button class="o_frigo_metric" t-att-class="'o_frigo_metric--' + metric.tone" t-on-click="() => this.openAction(metric.action)">
+                        <span class="o_frigo_metric__top">
+                            <span class="o_frigo_metric__icon"><i t-att-class="'fa ' + metric.icon"/></span>
+                            <i class="fa fa-arrow-up-right-from-square o_frigo_metric__arrow"/>
+                        </span>
+                        <strong class="o_frigo_metric__value"><t t-esc="metric.value"/></strong>
+                        <span class="o_frigo_metric__label"><t t-esc="metric.label"/></span>
+                        <span class="o_frigo_metric__hint"><t t-esc="metric.hint"/></span>
+                    </button>
+                </t>
+            </section>
+
+            <section class="o_frigo_dashboard__loading" t-if="state.loading">
+                <span class="fa fa-circle-o-notch fa-spin"/> Chargement de votre espace Frigo…
+            </section>
+            <section class="alert alert-warning o_frigo_dashboard__error" t-if="state.error">
+                <i class="fa fa-exclamation-triangle"/> <t t-esc="state.error"/>
+                <button class="btn btn-sm btn-outline-secondary ms-3" t-on-click="loadDashboard">Réessayer</button>
+            </section>
+
+            <section class="o_frigo_dashboard__content">
+                <div class="o_frigo_panel o_frigo_panel--recent">
+                    <div class="o_frigo_panel__header">
+                        <div>
+                            <span class="o_frigo_panel__eyebrow">SUIVI QUOTIDIEN</span>
+                            <h2>Derniers mouvements</h2>
+                        </div>
+                        <button class="o_frigo_dashboard__link" t-on-click="() => this.openAction('frigo_management.action_frigo_movements')">Tout voir <i class="fa fa-arrow-right"/></button>
+                    </div>
+                    <div t-if="!state.loading and state.movements.length" class="o_frigo_table_wrap">
+                        <table class="o_frigo_table">
+                            <thead><tr><th>Référence</th><th>Date</th><th>Client</th><th>Opération</th><th class="text-end">Caisses</th><th>État</th></tr></thead>
+                            <tbody>
+                                <t t-foreach="state.movements" t-as="movement" t-key="movement.id">
+                                    <tr t-on-click="() => this.action.doAction({type: 'ir.actions.act_window', res_model: 'frigo.movement', res_id: movement.id, views: [[false, 'form']], target: 'current'})">
+                                        <td class="o_frigo_table__ref"><t t-esc="movement.name"/></td>
+                                        <td><t t-esc="this.formatDate(movement.date)"/></td>
+                                        <td><t t-esc="movement.partner_id ? movement.partner_id[1] : '—'"/></td>
+                                        <td><t t-esc="this.movementLabel(movement.movement_type)"/></td>
+                                        <td class="text-end"><strong><t t-esc="movement.crate_qty"/></strong></td>
+                                        <td><span t-att-class="'o_frigo_state o_frigo_state--' + movement.state"><t t-esc="this.movementState(movement.state)"/></span></td>
+                                    </tr>
+                                </t>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div t-if="!state.loading and !state.movements.length" class="o_frigo_empty">
+                        <span class="fa fa-inbox"/>
+                        <strong>Aucun mouvement pour le moment</strong>
+                        <span>Les opérations récentes apparaîtront ici.</span>
+                    </div>
+                </div>
+
+                <aside class="o_frigo_panel o_frigo_panel--shortcuts">
+                    <span class="o_frigo_panel__eyebrow">ACCÈS RAPIDE</span>
+                    <h2>Que souhaitez-vous faire ?</h2>
+                    <button class="o_frigo_shortcut" t-on-click="() => this.openAction('frigo_management.action_frigo_movements')">
+                        <span class="o_frigo_shortcut__icon"><i class="fa fa-exchange"/></span>
+                        <span><strong>Gérer les mouvements</strong><small>Entrées, sorties et ventes</small></span>
+                        <i class="fa fa-chevron-right"/>
+                    </button>
+                    <button class="o_frigo_shortcut" t-on-click="() => this.openAction('frigo_management.action_frigo_locations')">
+                        <span class="o_frigo_shortcut__icon"><i class="fa fa-cubes"/></span>
+                        <span><strong>Consulter le stock</strong><small>Lots et emplacements clients</small></span>
+                        <i class="fa fa-chevron-right"/>
+                    </button>
+                    <button class="o_frigo_shortcut" t-on-click="() => this.openAction('frigo_management.action_frigo_contracts')">
+                        <span class="o_frigo_shortcut__icon"><i class="fa fa-file-text-o"/></span>
+                        <span><strong>Suivre les contrats</strong><small>Locations et prêts de caisses</small></span>
+                        <i class="fa fa-chevron-right"/>
+                    </button>
+                    <button class="o_frigo_shortcut" t-on-click="() => this.openAction('frigo_management.action_frigo_payments')">
+                        <span class="o_frigo_shortcut__icon"><i class="fa fa-credit-card"/></span>
+                        <span><strong>Enregistrer un règlement</strong><small>Paiements et encaissements</small></span>
+                        <i class="fa fa-chevron-right"/>
+                    </button>
+                </aside>
+            </section>
+        </main>
+    </t>
+</templates>
