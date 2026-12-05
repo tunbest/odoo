@@ -14,6 +14,11 @@
         "views/frigo_views.xml",
         "views/frigo_menus.xml",
     ],
+    "assets": {
+        "web.assets_backend": [
+            "frigo_management/static/src/scss/frigo_backend.scss",
+        ],
+    },
     "application": True,
     "installable": True,
 }
