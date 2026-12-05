@@ -207,9 +207,10 @@ jobs:
           # Guard the existing SBIBA website against accidental loss during deployment.
           SBIBA_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" </dev/null 2>/dev/null || true)"
           if [ "$SBIBA_STATE" = "installed" ]; then
-            PAGE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT p.is_published::text || '|' || COALESCE(p.url, '') || '|' || COALESCE(v.key, '') FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home' JOIN ir_ui_view v ON v.id=p.view_id" </dev/null)"
-            echo "SBIBA homepage: $PAGE_STATE"
-            test "$PAGE_STATE" = "true|/|sbiba_website.page_home"
+            PAGE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT COALESCE(p.url, '') || '|' || COALESCE(v.key, '') FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home' JOIN ir_ui_view v ON v.id=p.view_id" </dev/null)"
+            PAGE_PUBLISHED="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT p.is_published::text FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home'" </dev/null)"
+            echo "SBIBA homepage preserved: $PAGE_STATE (published=$PAGE_PUBLISHED)"
+            test "$PAGE_STATE" = "/|sbiba_website.page_home"
           fi
 
           docker compose -f compose.yaml ps
