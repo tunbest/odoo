@@ -108,7 +108,8 @@ jobs:
           # Remove the temporary nginx container only; keep all named database volumes.
           docker compose -f compose.yaml up -d --remove-orphans
 
-          mapfile -t ODOO_DBS < <(docker compose exec -T db psql -U odoo -d postgres -Atc "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname")
+          mapfile -t ODOO_DBS < <(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname")
+          echo "PostgreSQL database scan completed."
           WEBSITE_DBS=()
           VALID_DBS=()
           for dbname in "${ODOO_DBS[@]}"; do
@@ -122,6 +123,8 @@ jobs:
             fi
           done
 
+          echo "Odoo database candidates detected: ${#VALID_DBS[@]}"
+          echo "Website-enabled database candidates detected: ${#WEBSITE_DBS[@]}"
           if [ "${#VALID_DBS[@]}" -eq 1 ]; then
             TARGET_DB="${VALID_DBS[0]}"
           elif [ "${#WEBSITE_DBS[@]}" -eq 1 ]; then
@@ -141,14 +144,17 @@ jobs:
             MODULE_ACTION="-i"
           fi
 
-          echo "Installing/updating SBIBA Website module on database: $TARGET_DB"
-          docker compose stop odoo
-          if ! docker compose run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$MODULE_ACTION" sbiba_website --stop-after-init; then
-            docker compose up -d odoo
+          echo "Installing/updating SBIBA Website module."
+          docker compose -f compose.yaml stop odoo
+          if ! docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$MODULE_ACTION" sbiba_website --stop-after-init; then
+            docker compose -f compose.yaml up -d odoo
             echo "::error::SBIBA module installation failed; Odoo has been restarted."
             exit 1
           fi
 
-          docker compose up -d odoo
-          docker compose ps
+          docker compose -f compose.yaml up -d odoo
+          MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1")"
+          echo "SBIBA module installation state: $MODULE_STATE"
+          test "$MODULE_STATE" = "installed"
+          docker compose -f compose.yaml ps
           REMOTE
