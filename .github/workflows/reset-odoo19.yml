@@ -139,7 +139,8 @@ jobs:
           if [ -n "$ADMIN_HASH" ]; then
             HAS_NEW_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')")"
             if [ "$HAS_NEW_PASSWORD_COLUMN" = "t" ]; then
-              docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -v admin_hash="$ADMIN_HASH" -v ON_ERROR_STOP=1 -c "UPDATE res_users SET password = :'admin_hash' WHERE login='admin'"
+              ADMIN_HASH_B64="$(printf '%s' "$ADMIN_HASH" | base64 | tr -d '\\n')"
+              docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -v ON_ERROR_STOP=1 -c "UPDATE res_users SET password = convert_from(decode('$ADMIN_HASH_B64','base64'),'UTF8') WHERE login='admin'"
               echo "Existing administrator password retained."
             fi
           else
