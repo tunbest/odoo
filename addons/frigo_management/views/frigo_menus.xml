@@ -1,0 +1,12 @@
+<odoo>
+  <menuitem id="menu_frigo_root" name="Frigo" sequence="35" groups="frigo_management.group_frigo_user"/>
+  <menuitem id="menu_frigo_operations" name="Opérations" parent="menu_frigo_root" sequence="10"/>
+  <menuitem id="menu_frigo_movements" name="Mouvements" parent="menu_frigo_operations" action="action_frigo_movements" sequence="10"/>
+  <menuitem id="menu_frigo_locations" name="Stock en chambre froide" parent="menu_frigo_operations" action="action_frigo_locations" sequence="20"/>
+  <menuitem id="menu_frigo_rooms" name="Chambres froides" parent="menu_frigo_operations" action="action_frigo_rooms" sequence="30" groups="frigo_management.group_frigo_manager"/>
+  <menuitem id="menu_frigo_commercial" name="Commercial" parent="menu_frigo_root" sequence="20"/>
+  <menuitem id="menu_frigo_contracts" name="Contrats" parent="menu_frigo_commercial" action="action_frigo_contracts" sequence="10"/>
+  <menuitem id="menu_frigo_invoices" name="Factures" parent="menu_frigo_commercial" action="action_frigo_invoices" sequence="20"/>
+  <menuitem id="menu_frigo_payments" name="Règlements" parent="menu_frigo_commercial" action="action_frigo_payments" sequence="30"/>
+  <menuitem id="menu_frigo_config" name="Configuration" parent="menu_frigo_root" sequence="90" action="base.action_res_config_settings" groups="frigo_management.group_frigo_manager"/>
+</odoo>
