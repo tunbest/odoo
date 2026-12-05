@@ -1,0 +1,132 @@
+name: Roll back to previous Odoo 19 with Frigo and original database
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/trigger-odoo19-rollback.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odoo19-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout previous Odoo 19 runtime and addons
+        uses: actions/checkout@v4
+
+      - name: Validate source and configure SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            test -n "${!name}" || { echo "::error::Missing $name"; exit 1; }
+          done
+          test -f addons/frigo_management/__manifest__.py
+          test -f docker/odoo-with-extra-addons.sh
+          docker compose -f compose.yaml config -q
+          PORT="${VPS_PORT:-22}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Transfer previous Odoo runtime
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          tar -czf previous-odoo19.tar.gz Dockerfile compose.yaml docker addons
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'mkdir -p /root/odoo19'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes previous-odoo19.tar.gz "$VPS_USER@$VPS_HOST:/tmp/previous-odoo19.tar.gz"
+
+      - name: Preserve clean database, restore previous database and Frigo
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -Eeuo pipefail
+          cd /root/odoo19
+          test -d /root/enterprise
+          test -f config/odoo.conf
+          docker network inspect shared_network >/dev/null
+          tar -xzf /tmp/previous-odoo19.tar.gz -C /root/odoo19
+          rm -f /tmp/previous-odoo19.tar.gz
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml build --pull --no-cache odoo
+          docker compose -f compose.yaml up -d db
+
+          READY_DB=0
+          for attempt in $(seq 1 30); do
+            if docker compose -f compose.yaml exec -T db pg_isready -U odoo -d postgres </dev/null >/dev/null 2>&1; then
+              READY_DB=1
+              break
+            fi
+            sleep 2
+          done
+          test "$READY_DB" = "1"
+
+          ARCHIVE_DB="frigo_archive_20261205_232753"
+          for name in frigo "$ARCHIVE_DB"; do
+            EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$name'" </dev/null)"
+            test "$EXISTS" = "1" || { echo "Required database $name not found; no database was changed."; exit 1; }
+          done
+          OLD_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$ARCHIVE_DB" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL" </dev/null)"
+          test "$OLD_SCHEMA" = "t" || { echo "Archived database is not a valid Odoo database."; exit 1; }
+
+          BACKUP_DIR="/root/odoo19/backups"
+          install -d -m 700 "$BACKUP_DIR"
+          CLEAN_BACKUP="$BACKUP_DIR/frigo-clean-before-rollback-$(date +%Y%m%d-%H%M%S).dump"
+          docker compose -f compose.yaml exec -T db pg_dump -U odoo -d frigo -Fc </dev/null > "$CLEAN_BACKUP"
+          test -s "$CLEAN_BACKUP"
+          chmod 600 "$CLEAN_BACKUP"
+          docker compose -f compose.yaml exec -T db pg_restore --list < "$CLEAN_BACKUP" > "$CLEAN_BACKUP.list"
+          test -s "$CLEAN_BACKUP.list"
+          echo "Clean Odoo database preserved at $CLEAN_BACKUP"
+
+          docker compose -f compose.yaml stop odoo || true
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname IN ('frigo','$ARCHIVE_DB') AND pid <> pg_backend_pid()" </dev/null
+          CLEAN_DB="frigo_clean_$(date +%Y%m%d_%H%M%S)"
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE frigo RENAME TO \"$CLEAN_DB\"" </dev/null
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE \"$ARCHIVE_DB\" RENAME TO frigo" </dev/null
+
+          docker compose -f compose.yaml up -d --force-recreate odoo
+          READY=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then READY=1; break; fi
+            sleep 5
+          done
+          test "$READY" = "1" || { docker compose -f compose.yaml logs --tail=120 odoo; exit 1; }
+
+          BASE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT state FROM ir_module_module WHERE name='base' LIMIT 1" </dev/null)"
+          test "$BASE_STATE" = "installed"
+          FRIGO_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT state FROM ir_module_module WHERE name='frigo_management' LIMIT 1" </dev/null)"
+          test "$FRIGO_STATE" = "installed" || { echo "Frigo module not installed in restored DB: $FRIGO_STATE"; exit 1; }
+          echo "ROLLBACK_READY: database=frigo; base=$BASE_STATE; frigo_management=$FRIGO_STATE; clean_database=$CLEAN_DB; clean_backup=$CLEAN_BACKUP"
+          docker compose -f compose.yaml ps
+          REMOTE
+
+      - name: Verify public login URL
+        run: |
+          set -euo pipefail
+          HTTP_CODE="$(curl --location --silent --show-error --output /dev/null --write-out '%{http_code}' --connect-timeout 10 --max-time 30 https://erp.tfsn.dev/web/login || true)"
+          echo "Public Odoo login HTTP status: ${HTTP_CODE:-unreachable}"
+          [[ "$HTTP_CODE" == "200" ]]
