@@ -22,6 +22,4 @@ Les factures sont internes au module et non des account.move. La signature mobil
 ## Déploiement
 Les changements de ce dossier sur la branche main déclenchent le workflow GitHub Actions « Deploy Odoo 19 addon ». La base ciblée est la base de production frigo.
 
-Déploiement production déclenché après correction du format de la clé SSH du workflow.
-
-Workflow SSH newline handling corrected.
+Le workflow de déploiement sauvegarde d'abord la base `frigo`. À la demande du propriétaire, il désinstalle puis réinstalle proprement `frigo_management` (ce qui supprime les enregistrements propres au module), après vérification qu'aucun autre module installé n'en dépend. PostgreSQL, les volumes et les autres bases ne sont pas supprimés.
