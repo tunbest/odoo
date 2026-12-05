@@ -1,0 +1,60 @@
+name: Verify clean Odoo 19 production state
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/trigger-odoo19-verify.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odoo19-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configure VPS SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            test -n "${!name}" || { echo "::error::Missing $name"; exit 1; }
+          done
+          PORT="${VPS_PORT:-22}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 600 ~/.ssh/known_hosts
+      - name: Verify database and Odoo service without changing data
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          cd /root/odoo19
+          echo "=== COMPOSE STATUS ==="
+          docker compose -f compose.yaml ps
+          echo "=== DATABASES ==="
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT datname FROM pg_database WHERE datistemplate=false ORDER BY datname"
+          echo "=== FRIGO MODULE STATE ==="
+          if docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'" | grep -q 1; then
+            docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT name || ':' || state FROM ir_module_module WHERE name IN ('base','frigo_management','sbiba_website') ORDER BY name"
+            docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT 'admin=' || COALESCE(string_agg(login,','),'missing') FROM res_users WHERE login='admin'"
+          fi
+          echo "=== HTTP ==="
+          curl -sS -o /dev/null -w "HTTP %{http_code}\n" http://127.0.0.1:8069/web/login || true
+          REMOTE
