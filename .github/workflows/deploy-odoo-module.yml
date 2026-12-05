@@ -126,16 +126,40 @@ jobs:
           docker compose -f compose.yaml exec -T odoo test -f "/mnt/extra-addons/$MODULE_NAME/__manifest__.py"
 
           MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='$MODULE_NAME' LIMIT 1" 2>/dev/null || true)"
-          if [ "$MODULE_STATE" = "installed" ]; then
-            MODULE_ACTION="-u"
-          else
-            MODULE_ACTION="-i"
+
+          # The owner explicitly requested a clean reinstall. Refuse to remove
+          # the addon if another installed addon depends on it.
+          DEPENDENTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT m.name FROM ir_module_module_dependency d JOIN ir_module_module m ON m.id=d.module_id WHERE d.name='$MODULE_NAME' AND m.state='installed' AND m.name <> '$MODULE_NAME'")"
+          if [ -n "$DEPENDENTS" ]; then
+            echo "Cannot safely uninstall $MODULE_NAME; installed addons depend on it:"
+            echo "$DEPENDENTS"
+            docker compose -f compose.yaml up -d odoo
+            exit 1
           fi
 
           docker compose -f compose.yaml stop odoo
-          if ! docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" "$MODULE_ACTION" "$MODULE_NAME" --stop-after-init; then
+          if [ "$MODULE_STATE" = "installed" ]; then
+            echo "Uninstalling $MODULE_NAME from $TARGET_DB before clean reinstall."
+            if ! docker compose -f compose.yaml run --rm --no-deps -T odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh shell -d "$TARGET_DB" --no-http <<'PY'
+          module = env['ir.module.module'].search([('name', '=', 'frigo_management')], limit=1)
+          if module and module.state == 'installed':
+              module.button_immediate_uninstall()
+              env.cr.commit()
+              print("SUCCESS: frigo_management uninstalled.")
+          else:
+              print("INFO: frigo_management was not installed.")
+          PY
+            then
+              docker compose -f compose.yaml up -d odoo
+              echo "Addon uninstall failed. Backup retained at $BACKUP_FILE"
+              exit 1
+            fi
+          fi
+
+          echo "Installing $MODULE_NAME cleanly in $TARGET_DB."
+          if ! docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-with-extra-addons.sh -d "$TARGET_DB" -i "$MODULE_NAME" --stop-after-init --log-level=debug; then
             docker compose -f compose.yaml up -d odoo
-            echo "Addon install/update failed. Backup retained at $BACKUP_FILE"
+            echo "Addon clean install failed. Backup retained at $BACKUP_FILE"
             exit 1
           fi
 
