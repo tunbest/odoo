@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - ".github/trigger-stock-deploy.txt"
-      - ".github/workflows/deploy-stock-app.yml"
   workflow_dispatch:
 
 permissions:
