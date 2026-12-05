@@ -106,7 +106,7 @@ jobs:
           ADMIN_HASH=""
           HAS_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')" </dev/null)"
           if [ "$HAS_PASSWORD_COLUMN" = "t" ]; then
-            ADMIN_HASH="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COALESCE(password, '') FROM res_users WHERE login='admin' LIMIT 1" || true </dev/null)"
+            ADMIN_HASH="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COALESCE(password, '') FROM res_users WHERE login='admin' LIMIT 1" </dev/null || true)"
           fi
 
           docker compose -f compose.yaml stop odoo || true
