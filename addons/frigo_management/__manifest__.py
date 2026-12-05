@@ -25,3 +25,5 @@
     "application": True,
     "installable": True,
 }
+
+# Trigger restoration of the previous Frigo addon on the archived production database.
