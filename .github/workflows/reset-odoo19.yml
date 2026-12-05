@@ -1,0 +1,172 @@
+name: Replace production database with a clean Odoo 19
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/trigger-odoo19-reset.txt"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: odoo19-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  reset:
+    name: Backup, initialize clean Odoo 19 and verify admin access
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure VPS SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing GitHub secret: $name"
+              exit 1
+            fi
+          done
+          PORT="${VPS_PORT:-22}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Transfer clean Odoo 19 runtime
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          tar -czf clean-odoo19.tar.gz Dockerfile compose.yaml docker/odoo-entrypoint.sh
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'mkdir -p /root/odoo19'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes clean-odoo19.tar.gz "$VPS_USER@$VPS_HOST:/tmp/clean-odoo19.tar.gz"
+
+      - name: Backup old database and initialize clean Odoo 19
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -Eeuo pipefail
+          cd /root/odoo19
+
+          test -d /root/enterprise || { echo "Missing /root/enterprise; aborting."; exit 1; }
+          test -f config/odoo.conf || { echo "Missing VPS-local config/odoo.conf; aborting."; exit 1; }
+          docker network inspect shared_network >/dev/null
+          tar -xzf /tmp/clean-odoo19.tar.gz -C /root/odoo19
+          rm -f /tmp/clean-odoo19.tar.gz
+          docker compose -f compose.yaml config -q
+
+          docker compose -f compose.yaml build --pull --no-cache odoo
+          docker compose -f compose.yaml up -d db
+
+          READY_DB=0
+          for attempt in $(seq 1 30); do
+            if docker compose -f compose.yaml exec -T db pg_isready -U odoo -d postgres >/dev/null 2>&1; then
+              READY_DB=1
+              break
+            fi
+            sleep 2
+          done
+          test "$READY_DB" = "1" || { echo "PostgreSQL is not ready."; exit 1; }
+
+          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'")"
+          test "$DB_EXISTS" = "1" || { echo "Expected current database frigo was not found; no database was changed."; exit 1; }
+          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL")"
+          test "$ODOO_SCHEMA" = "t" || { echo "Database frigo is not an initialized Odoo database; aborting."; exit 1; }
+
+          BACKUP_DIR="/root/odoo19/backups"
+          install -d -m 700 "$BACKUP_DIR"
+          BACKUP_FILE="$BACKUP_DIR/frigo-before-clean-odoo19-$(date +%Y%m%d-%H%M%S).dump"
+          docker compose -f compose.yaml exec -T db pg_dump -U odoo -d frigo -Fc </dev/null > "$BACKUP_FILE"
+          test -s "$BACKUP_FILE"
+          chmod 600 "$BACKUP_FILE"
+          docker compose -f compose.yaml exec -T db pg_restore --list < "$BACKUP_FILE" > "$BACKUP_FILE.list"
+          test -s "$BACKUP_FILE.list"
+          echo "Verified old database backup: $BACKUP_FILE"
+
+          # Keep the existing administrator password hash when the current Odoo schema exposes it.
+          ADMIN_HASH=""
+          HAS_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')")"
+          if [ "$HAS_PASSWORD_COLUMN" = "t" ]; then
+            ADMIN_HASH="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COALESCE(password, '') FROM res_users WHERE login='admin' LIMIT 1" || true)"
+          fi
+
+          docker compose -f compose.yaml stop odoo || true
+          ARCHIVE_DB="frigo_archive_$(date +%Y%m%d_%H%M%S)"
+          ROLLBACK_CLEANUP() {
+            status=$?
+            if [ "$status" -ne 0 ]; then
+              echo "Reset failed. Attempting to restore the previous database name; backup retained at $BACKUP_FILE"
+              docker compose -f compose.yaml stop odoo >/dev/null 2>&1 || true
+              NEW_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='frigo'" 2>/dev/null || true)"
+              OLD_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$ARCHIVE_DB'" 2>/dev/null || true)"
+              if [ "$NEW_EXISTS" = "1" ] && [ "$OLD_EXISTS" = "1" ]; then
+                docker compose -f compose.yaml exec -T db dropdb -U odoo --if-exists frigo || true
+                docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE \"$ARCHIVE_DB\" RENAME TO frigo" || true
+              elif [ "$NEW_EXISTS" != "1" ] && [ "$OLD_EXISTS" = "1" ]; then
+                docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE \"$ARCHIVE_DB\" RENAME TO frigo" || true
+              fi
+              docker compose -f compose.yaml up -d odoo || true
+            fi
+            exit "$status"
+          }
+          trap ROLLBACK_CLEANUP EXIT
+
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname='frigo' AND pid <> pg_backend_pid()"
+          docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -v ON_ERROR_STOP=1 -c "ALTER DATABASE frigo RENAME TO \"$ARCHIVE_DB\""
+          docker compose -f compose.yaml exec -T db createdb -U odoo -O odoo frigo
+
+          docker compose -f compose.yaml run --rm --no-deps odoo /bin/bash /usr/local/bin/odoo-entrypoint.sh -d frigo -i base --without-demo=all --stop-after-init --log-level=info
+
+          if [ -n "$ADMIN_HASH" ]; then
+            HAS_NEW_PASSWORD_COLUMN="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name='res_users' AND column_name='password')")"
+            if [ "$HAS_NEW_PASSWORD_COLUMN" = "t" ]; then
+              docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -v admin_hash="$ADMIN_HASH" -v ON_ERROR_STOP=1 -c "UPDATE res_users SET password = :'admin_hash' WHERE login='admin'"
+              echo "Existing administrator password retained."
+            fi
+          else
+            echo "No reusable admin password hash was found; standard initial Odoo credentials will apply (login admin, password admin)."
+          fi
+
+          docker compose -f compose.yaml up -d --force-recreate odoo
+          READY=0
+          for attempt in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8069/web/login >/dev/null; then
+              READY=1
+              break
+            fi
+            sleep 5
+          done
+          test "$READY" = "1" || { docker compose -f compose.yaml logs --tail=120 odoo; echo "Odoo HTTP readiness failed."; exit 1; }
+
+          BASE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT state FROM ir_module_module WHERE name='base' LIMIT 1")"
+          test "$BASE_STATE" = "installed"
+          ADMIN_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT 1 FROM res_users WHERE login='admin' LIMIT 1")"
+          test "$ADMIN_EXISTS" = "1"
+          CUSTOM_INSTALLED="$(docker compose -f compose.yaml exec -T db psql -U odoo -d frigo -Atc "SELECT COUNT(*) FROM ir_module_module WHERE name IN ('frigo_management','sbiba_website') AND state='installed'")"
+          test "$CUSTOM_INSTALLED" = "0"
+          ARCHIVE_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$ARCHIVE_DB'")"
+          test "$ARCHIVE_EXISTS" = "1"
+
+          docker compose -f compose.yaml ps
+          echo "CLEAN_ODOO19_READY: database=frigo; base=$BASE_STATE; admin=available; custom_modules_installed=0; archived_database=$ARCHIVE_DB; verified_backup=$BACKUP_FILE"
+          trap - EXIT
+          REMOTE
