@@ -1,1 +1,1 @@
-Read-only verify restored Odoo user accounts and data.
+Read-only verify restored Odoo 19 database, Frigo module, users and public login.
