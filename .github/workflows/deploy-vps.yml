@@ -24,7 +24,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: odoo19-production-addon-deploy
+  group: odoo19-production-deploy
   cancel-in-progress: false
 
 jobs:
