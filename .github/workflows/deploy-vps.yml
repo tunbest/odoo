@@ -104,40 +104,34 @@ jobs:
           }
 
           docker compose -f compose.yaml config -q
-          docker compose -f compose.yaml pull
-          # Remove the temporary nginx container only; keep all named database volumes.
-          docker compose -f compose.yaml up -d --remove-orphans
+          # Start only services declared in this Compose file; do not remove orphan containers.
+          docker compose -f compose.yaml up -d
 
-          mapfile -t ODOO_DBS < <(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT datname FROM pg_database WHERE datallowconn AND NOT datistemplate ORDER BY datname")
-          echo "PostgreSQL database scan completed."
-          WEBSITE_DBS=()
-          VALID_DBS=()
-          for dbname in "${ODOO_DBS[@]}"; do
-            has_odoo="$(docker compose exec -T db psql -U odoo -d "$dbname" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL" 2>/dev/null || true)"
-            if [ "$has_odoo" = "t" ]; then
-              VALID_DBS+=("$dbname")
-              website_state="$(docker compose exec -T db psql -U odoo -d "$dbname" -Atc "SELECT state FROM ir_module_module WHERE name='website' LIMIT 1" 2>/dev/null || true)"
-              if [ "$website_state" = "installed" ]; then
-                WEBSITE_DBS+=("$dbname")
-              fi
-            fi
-          done
-
-          echo "Odoo database candidates detected: ${#VALID_DBS[@]}"
-          echo "Website-enabled database candidates detected: ${#WEBSITE_DBS[@]}"
-          if [ "${#VALID_DBS[@]}" -eq 1 ]; then
-            TARGET_DB="${VALID_DBS[0]}"
-          elif [ "${#WEBSITE_DBS[@]}" -eq 1 ]; then
-            TARGET_DB="${WEBSITE_DBS[0]}"
-          else
-            echo "::error::Unable to safely choose the Odoo database automatically."
-            echo "Odoo databases found: ${VALID_DBS[*]:-none}"
-            echo "Website-enabled databases: ${WEBSITE_DBS[*]:-none}"
-            echo "Please specify the intended production database before installation."
+          # Production database is explicitly pinned. Never auto-select another database.
+          TARGET_DB="frigo"
+          DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$TARGET_DB'")"
+          if [ "$DB_EXISTS" != "1" ]; then
+            echo "::error::Required Odoo database '$TARGET_DB' does not exist. No database was created or modified."
             exit 1
           fi
 
-          MODULE_STATE="$(docker compose exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
+          ODOO_SCHEMA="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT to_regclass('public.ir_module_module') IS NOT NULL")"
+          if [ "$ODOO_SCHEMA" != "t" ]; then
+            echo "::error::Database '$TARGET_DB' is not initialized as an Odoo database."
+            exit 1
+          fi
+
+          WEBSITE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='website' LIMIT 1" 2>/dev/null || true)"
+          if [ "$WEBSITE_STATE" != "installed" ]; then
+            echo "::error::The native Odoo Website module is not installed in '$TARGET_DB'."
+            exit 1
+          fi
+          echo "Deployment target explicitly verified: $TARGET_DB (website=$WEBSITE_STATE)."
+
+          # Confirm the module files are visible through the mounted extra-addons directory.
+          docker compose -f compose.yaml exec -T odoo sh -lc 'test -f /mnt/extra-addons/sbiba_website/__manifest__.py'
+
+          MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
           if [ "$MODULE_STATE" = "installed" ]; then
             MODULE_ACTION="-u"
           else
@@ -156,5 +150,20 @@ jobs:
           MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1")"
           echo "SBIBA module installation state: $MODULE_STATE"
           test "$MODULE_STATE" = "installed"
+
+          PAGE_COUNT="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT COUNT(*) FROM ir_model_data WHERE module='sbiba_website' AND name='page_home' AND model='website.page'")"
+          if [ "$PAGE_COUNT" != "1" ]; then
+            echo "::error::SBIBA homepage external ID was not created in '$TARGET_DB'."
+            exit 1
+          fi
+
+          PAGE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT p.is_published::text || '|' || COALESCE(p.url, '') || '|' || COALESCE(v.key, '') FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home' JOIN ir_ui_view v ON v.id=p.view_id")"
+          echo "SBIBA homepage state: $PAGE_STATE"
+          test "$PAGE_STATE" = "true|/|sbiba_website.page_home"
+
+          WEBSITE_NAME="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT name FROM website WHERE id=1")"
+          echo "Website name: $WEBSITE_NAME"
+          test "$WEBSITE_NAME" = "SBIBA"
+
           docker compose -f compose.yaml ps
           REMOTE
