@@ -1,0 +1,1 @@
+Approved rollback: restore archived original Frigo database and previous custom Odoo 19 application. Preserve current clean database.
