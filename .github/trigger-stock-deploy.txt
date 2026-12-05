@@ -1,1 +1,1 @@
-Deploy the Stock application from tunbest/stock main to /root/stock-app on shared_network, port 3500. Do not stop or modify Odoo.
+Deploy the audited and CI-verified Stock application from tunbest/stock main to /root/stock-app on shared_network, port 3500. Back up stock PostgreSQL before deployment and restore the previous image if health checks fail. Do not stop or modify Odoo.
