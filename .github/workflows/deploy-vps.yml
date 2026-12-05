@@ -213,6 +213,7 @@ jobs:
           fi
 
           docker compose -f compose.yaml ps
-          echo "DEPLOYMENT_POSTCHECK: Odoo HTTP ready; database frigo verified; SBIBA homepage verified when installed; backup=$BACKUP_FILE"\n          echo "SUCCESS: fresh Odoo image deployed; database frigo preserved; updated addons installed; PostgreSQL volumes untouched; backup=$BACKUP_FILE"
+          echo "DEPLOYMENT_POSTCHECK: Odoo HTTP ready; database frigo verified; SBIBA homepage verified when installed; backup=$BACKUP_FILE"
+          echo "SUCCESS: fresh Odoo image deployed; database frigo preserved; updated addons installed; PostgreSQL volumes untouched; backup=$BACKUP_FILE"
           trap - EXIT
           REMOTE
