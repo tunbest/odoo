@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: odoo19-vps-deploy
+  group: odoo19-production-addon-deploy
   cancel-in-progress: false
 
 jobs:
