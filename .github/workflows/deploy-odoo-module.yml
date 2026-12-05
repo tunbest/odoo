@@ -6,7 +6,13 @@ on:
       module_name:
         description: "Technical addon name (must match addons/<module_name>)"
         required: true
+        default: "frigo_management"
         type: string
+  push:
+    branches:
+      - main
+    paths:
+      - "addons/frigo_management/**"
 
 permissions:
   contents: read
@@ -27,7 +33,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
-          MODULE_NAME: ${{ inputs.module_name }}
+          MODULE_NAME: ${{ github.event.inputs.module_name || 'frigo_management' }}
         run: |
           set -euo pipefail
           [[ "$MODULE_NAME" =~ ^[a-zA-Z0-9_]+$ ]] || {
@@ -55,7 +61,7 @@ jobs:
           set -euo pipefail
           PORT="${VPS_PORT:-22}"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           chmod 600 ~/.ssh/known_hosts
@@ -65,7 +71,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
-          MODULE_NAME: ${{ inputs.module_name }}
+          MODULE_NAME: ${{ github.event.inputs.module_name || 'frigo_management' }}
         run: |
           set -euo pipefail
           PORT="${VPS_PORT:-22}"
@@ -78,7 +84,7 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
-          MODULE_NAME: ${{ inputs.module_name }}
+          MODULE_NAME: ${{ github.event.inputs.module_name || 'frigo_management' }}
         run: |
           set -euo pipefail
           PORT="${VPS_PORT:-22}"
@@ -96,7 +102,6 @@ jobs:
           docker compose -f compose.yaml config -q
           docker network inspect shared_network >/dev/null
 
-          # Ensure the existing production database is present; never create or switch databases.
           docker compose -f compose.yaml up -d db
           DB_EXISTS="$(docker compose -f compose.yaml exec -T db psql -U odoo -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname='$TARGET_DB'")"
           test "$DB_EXISTS" = "1" || { echo "Production database frigo not found; aborting."; exit 1; }
@@ -111,14 +116,12 @@ jobs:
           chmod 600 "$BACKUP_FILE"
           echo "Database backup saved: $BACKUP_FILE"
 
-          # Replace only this addon directory; do not touch PostgreSQL or Docker volumes.
           mkdir -p /root/odoo19/addons
           rm -rf "/root/odoo19/addons/$MODULE_NAME"
           tar -xzf /tmp/odoo-addon.tar.gz -C /root/odoo19/addons
           rm -f /tmp/odoo-addon.tar.gz
           test -f "/root/odoo19/addons/$MODULE_NAME/__manifest__.py"
 
-          # The addon is bind-mounted read-only into Odoo at /mnt/extra-addons.
           docker compose -f compose.yaml up -d odoo
           docker compose -f compose.yaml exec -T odoo test -f "/mnt/extra-addons/$MODULE_NAME/__manifest__.py"
 
@@ -136,7 +139,6 @@ jobs:
             exit 1
           fi
 
-          # Recreate the Odoo container with the deployed addon mounted. PostgreSQL and volumes stay untouched.
           docker compose -f compose.yaml up -d --force-recreate odoo
           sleep 8
           docker inspect -f '{{.State.Running}}' odoo19 | grep -qx true
