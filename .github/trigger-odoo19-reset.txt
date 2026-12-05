@@ -1,0 +1,1 @@
+Approved one-time reset: archive the previous frigo database and initialize a clean Odoo 19 database under the same name.
