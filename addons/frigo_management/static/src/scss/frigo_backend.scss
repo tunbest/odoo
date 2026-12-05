@@ -1,118 +1,118 @@
-/* Frigo backend theme: stable hooks on Odoo view architecture, no :has() dependency. */
-:root {
-    --frigo-blue: #2563eb;
-    --frigo-blue-dark: #1d4ed8;
-    --frigo-blue-soft: #eff6ff;
-    --frigo-page: #f3f4f6;
-    --frigo-border: #e5e7eb;
-    --frigo-text: #1f2937;
+/* Frigo view theme — scoped to Frigo views so the Odoo web client keeps its native layout. */
+.o_web_client {
+    .o_frigo_form {
+        .o_frigo_sheet {
+            box-sizing: border-box;
+            color: #1f2937;
+            background: #fff;
+            border: 1px solid #e5e7eb;
+            border-radius: 14px;
+            box-shadow: 0 2px 8px rgb(15 23 42 / 4%);
+        }
+
+        .o_frigo_sheet > .oe_title {
+            margin-bottom: 20px;
+        }
+
+        .o_frigo_sheet > .oe_title h1 {
+            color: #111827;
+            font-size: 1.55rem;
+            font-weight: 750;
+            letter-spacing: -.035em;
+        }
+
+        .o_frigo_sheet .o_group .o_form_label {
+            color: #64748b;
+            font-size: .75rem;
+            font-weight: 700;
+        }
+
+        .o_frigo_sheet .o_field_widget input,
+        .o_frigo_sheet .o_field_widget textarea,
+        .o_frigo_sheet .o_field_widget select {
+            border-color: #e2e8f0;
+            border-radius: 8px;
+            transition: border-color .16s ease, box-shadow .16s ease;
+        }
+
+        .o_frigo_sheet .o_field_widget input:focus,
+        .o_frigo_sheet .o_field_widget textarea:focus,
+        .o_frigo_sheet .o_field_widget select:focus {
+            border-color: #3b82f6;
+            box-shadow: 0 0 0 3px rgb(59 130 246 / 12%);
+        }
+
+        .o_frigo_sheet .o_notebook .nav-link.active {
+            color: #1d4ed8;
+            border-bottom: 2px solid #2563eb;
+            font-weight: 700;
+        }
+
+        .o_frigo_sheet .btn-primary,
+        .o_frigo_sheet .oe_highlight {
+            color: #fff;
+            background: #2563eb;
+            border-color: #2563eb;
+            border-radius: 8px;
+            font-weight: 700;
+        }
+
+        .o_frigo_sheet .btn-primary:hover,
+        .o_frigo_sheet .oe_highlight:hover {
+            background: #1d4ed8;
+            border-color: #1d4ed8;
+        }
+
+        .o_frigo_sheet .o_statusbar_status .o_arrow_button.o_arrow_button_current,
+        .o_frigo_sheet .o_field_statusbar .o_arrow_button_current {
+            color: #1d4ed8;
+            background: #eff6ff;
+            border-color: #93c5fd;
+            font-weight: 700;
+        }
+    }
+
+    .o_frigo_list {
+        overflow: hidden;
+        background: #fff;
+        border: 1px solid #e5e7eb;
+        border-radius: 11px;
+
+        .o_list_table {
+            border-collapse: separate;
+            border-spacing: 0;
+
+            thead th {
+                padding: 12px;
+                color: #64748b;
+                background: #f8fafc;
+                border-bottom: 1px solid #e5e7eb;
+                font-size: .68rem;
+                font-weight: 800;
+                letter-spacing: .055em;
+                text-transform: uppercase;
+            }
+
+            tbody td {
+                padding: 11px 12px;
+                color: #1f2937;
+                border-color: #f1f5f9;
+                font-size: .78rem;
+            }
+
+            tbody tr:hover > td {
+                background: #f8fbff;
+            }
+
+            tbody tr.o_selected_row > td {
+                background: #eff6ff;
+            }
+        }
+    }
 }
 
-/* Form sheet is explicitly tagged in frigo_views.xml. */
-.o_frigo_sheet {
-    box-sizing: border-box;
-    width: min(1180px, calc(100% - 24px));
-    max-width: 1180px;
-    margin: 18px auto 28px !important;
-    padding: 30px 34px !important;
-    color: var(--frigo-text);
-    background: #fff;
-    border: 1px solid var(--frigo-border);
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgb(15 23 42 / 5%);
-}
-.o_frigo_sheet > .oe_title {
-    margin-bottom: 22px;
-}
-.o_frigo_sheet > .oe_title h1 {
-    color: #111827;
-    font-size: 25px;
-    font-weight: 800;
-    letter-spacing: -.5px;
-}
-.o_frigo_sheet .o_group .o_form_label {
-    color: #64748b;
-    font-size: 11px;
-    font-weight: 700;
-}
-.o_frigo_sheet .o_field_widget input,
-.o_frigo_sheet .o_field_widget textarea,
-.o_frigo_sheet .o_field_widget select {
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-}
-.o_frigo_sheet .o_field_widget input:focus,
-.o_frigo_sheet .o_field_widget textarea:focus,
-.o_frigo_sheet .o_field_widget select:focus {
-    border-color: var(--frigo-blue);
-    box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
-}
-.o_frigo_sheet .o_notebook .nav-link.active {
-    color: var(--frigo-blue-dark);
-    border-bottom: 2px solid var(--frigo-blue);
-    font-weight: 750;
-}
-.o_frigo_sheet .o_list_view,
-.o_frigo_list {
-    overflow: hidden;
-    background: #fff;
-    border: 1px solid var(--frigo-border);
-    border-radius: 12px;
-}
-.o_frigo_list .o_list_table {
-    border-collapse: separate;
-    border-spacing: 0;
-}
-.o_frigo_list .o_list_table thead th {
-    padding: 13px 12px;
-    color: #64748b;
-    background: #f8fafc;
-    border-bottom: 1px solid var(--frigo-border);
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-}
-.o_frigo_list .o_list_table tbody td {
-    padding: 12px;
-    color: var(--frigo-text);
-    border-color: #f1f5f9;
-    font-size: 12px;
-}
-.o_frigo_list .o_list_table tbody tr:hover > td {
-    background: #f8fbff;
-}
-.o_frigo_list .o_list_table tbody tr.o_selected_row > td {
-    background: var(--frigo-blue-soft);
-}
-.o_frigo_sheet .btn-primary,
-.o_frigo_sheet .oe_highlight {
-    color: #fff;
-    background: var(--frigo-blue);
-    border-color: var(--frigo-blue);
-    border-radius: 9px;
-    font-weight: 700;
-}
-.o_frigo_sheet .btn-primary:hover,
-.o_frigo_sheet .oe_highlight:hover {
-    background: var(--frigo-blue-dark);
-    border-color: var(--frigo-blue-dark);
-}
-.o_frigo_sheet .o_statusbar_status .o_arrow_button.o_arrow_button_current,
-.o_frigo_sheet .o_field_statusbar .o_arrow_button_current {
-    color: var(--frigo-blue-dark);
-    background: var(--frigo-blue-soft);
-    border-color: var(--frigo-blue);
-    font-weight: 750;
-}
 @media (max-width: 767px) {
-    .o_frigo_sheet {
-        width: calc(100% - 16px);
-        margin: 8px auto 16px !important;
-        padding: 16px !important;
-        border-radius: 12px;
-    }
-    .o_frigo_sheet > .oe_title h1 {
-        font-size: 21px;
+    .o_web_client .o_frigo_form .o_frigo_sheet {
+        border-radius: 10px;
     }
 }
