@@ -1,4 +1,4 @@
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import UserError
 
 
@@ -10,6 +10,12 @@ class FrigoMovement(models.Model):
         "crate_qty", "gross_weight", "empty_crate_weight", "unit_price",
         "tax_rate", "rent_amount", "deposit_amount", "currency_id",
     }
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(vals.get("state", "draft") != "draft" for vals in vals_list):
+            raise UserError(_("Un mouvement doit être créé en brouillon puis validé."))
+        return super().create(vals_list)
 
     def write(self, vals):
         if "state" in vals and not self.env.context.get("frigo_allow_transition"):
@@ -93,6 +99,12 @@ class FrigoPayment(models.Model):
         "method", "reference", "currency_id",
     }
 
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(vals.get("state", "draft") != "draft" for vals in vals_list):
+            raise UserError(_("Un règlement doit être créé en brouillon puis validé."))
+        return super().create(vals_list)
+
     def write(self, vals):
         if "state" in vals and not self.env.context.get("frigo_allow_transition"):
             raise UserError(_("Le statut d'un règlement doit être changé via les actions prévues."))
@@ -148,6 +160,12 @@ class FrigoContract(models.Model):
         "date", "partner_id", "contract_type", "crate_qty", "deposit_amount",
         "advance_amount", "period", "currency_id",
     }
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        if any(vals.get("state", "pending") != "pending" for vals in vals_list):
+            raise UserError(_("Un contrat doit être créé en attente puis activé ou signé."))
+        return super().create(vals_list)
 
     def write(self, vals):
         if "state" in vals and not self.env.context.get("frigo_allow_transition"):
