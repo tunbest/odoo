@@ -1,1 +1,1 @@
-Read-only verification of the clean Odoo 19 deployment.
+Read-only verification of the clean Odoo 19 database, local service and public login URL.
