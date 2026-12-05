@@ -1,57 +1,70 @@
-/* Odoo backend adaptation of tunbest/stock: white surfaces, blue actions, calm gray workspace. */
+/* Frigo backend theme: stable hooks on Odoo view architecture, no :has() dependency. */
 :root {
     --frigo-blue: #2563eb;
     --frigo-blue-dark: #1d4ed8;
     --frigo-blue-soft: #eff6ff;
-    --frigo-surface: #fff;
     --frigo-page: #f3f4f6;
     --frigo-border: #e5e7eb;
     --frigo-text: #1f2937;
-    --frigo-muted: #6b7280;
 }
 
-/* Scope the workspace to Frigo actions only. */
-.o_action_manager:has(.o_frigo_list),
-.o_action_manager:has(.o_frigo_form) {
-    background: var(--frigo-page);
-}
-.o_action_manager:has(.o_frigo_list) .o_control_panel,
-.o_action_manager:has(.o_frigo_form) .o_control_panel {
-    padding: 16px 22px 12px;
-    background: var(--frigo-page);
-    border: 0;
-}
-.o_action_manager:has(.o_frigo_list) .o_control_panel .btn-primary,
-.o_action_manager:has(.o_frigo_form) .o_control_panel .btn-primary {
-    padding: 8px 14px;
-    color: #fff;
-    background: var(--frigo-blue);
-    border: 1px solid var(--frigo-blue);
-    border-radius: 9px;
-    font-weight: 700;
-    box-shadow: 0 2px 5px rgb(37 99 235 / 14%);
-}
-.o_action_manager:has(.o_frigo_list) .o_control_panel .btn-primary:hover,
-.o_action_manager:has(.o_frigo_form) .o_control_panel .btn-primary:hover {
-    background: var(--frigo-blue-dark);
-    border-color: var(--frigo-blue-dark);
-}
-
-/* Lists: clean table, subtle dividers, rounded white container. */
-.o_frigo_list {
-    --ListRenderer-thead-bg-color: #f8fafc;
-    background: var(--frigo-surface);
+/* Form sheet is explicitly tagged in frigo_views.xml. */
+.o_frigo_sheet {
+    box-sizing: border-box;
+    width: min(1180px, calc(100% - 24px));
+    max-width: 1180px;
+    margin: 18px auto 28px !important;
+    padding: 30px 34px !important;
+    color: var(--frigo-text);
+    background: #fff;
     border: 1px solid var(--frigo-border);
-    border-radius: 14px;
+    border-radius: 16px;
+    box-shadow: 0 2px 8px rgb(15 23 42 / 5%);
+}
+.o_frigo_sheet > .oe_title {
+    margin-bottom: 22px;
+}
+.o_frigo_sheet > .oe_title h1 {
+    color: #111827;
+    font-size: 25px;
+    font-weight: 800;
+    letter-spacing: -.5px;
+}
+.o_frigo_sheet .o_group .o_form_label {
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+}
+.o_frigo_sheet .o_field_widget input,
+.o_frigo_sheet .o_field_widget textarea,
+.o_frigo_sheet .o_field_widget select {
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+}
+.o_frigo_sheet .o_field_widget input:focus,
+.o_frigo_sheet .o_field_widget textarea:focus,
+.o_frigo_sheet .o_field_widget select:focus {
+    border-color: var(--frigo-blue);
+    box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
+}
+.o_frigo_sheet .o_notebook .nav-link.active {
+    color: var(--frigo-blue-dark);
+    border-bottom: 2px solid var(--frigo-blue);
+    font-weight: 750;
+}
+.o_frigo_sheet .o_list_view,
+.o_frigo_list {
     overflow: hidden;
-    box-shadow: 0 1px 3px rgb(15 23 42 / 5%);
+    background: #fff;
+    border: 1px solid var(--frigo-border);
+    border-radius: 12px;
 }
 .o_frigo_list .o_list_table {
     border-collapse: separate;
     border-spacing: 0;
 }
 .o_frigo_list .o_list_table thead th {
-    padding: 14px 12px;
+    padding: 13px 12px;
     color: #64748b;
     background: #f8fafc;
     border-bottom: 1px solid var(--frigo-border);
@@ -66,110 +79,40 @@
     border-color: #f1f5f9;
     font-size: 12px;
 }
-.o_frigo_list .o_list_table tbody tr {
-    transition: background .15s ease;
-}
 .o_frigo_list .o_list_table tbody tr:hover > td {
     background: #f8fbff;
 }
-.o_frigo_list .o_list_table tbody tr.o_data_row.o_selected_row > td {
-    background: #eff6ff;
+.o_frigo_list .o_list_table tbody tr.o_selected_row > td {
+    background: var(--frigo-blue-soft);
 }
-.o_frigo_list .o_list_record_selector,
-.o_frigo_list .o_list_button {
-    color: var(--frigo-blue);
-}
-
-/* Forms: centered paper sheet and the same blue focus/active states as Stock. */
-.o_frigo_form {
-    color: var(--frigo-text);
-}
-.o_frigo_form .o_form_sheet_bg {
-    padding: 18px 22px 30px;
-    background: var(--frigo-page);
-}
-.o_frigo_form .o_form_sheet {
-    width: min(1180px, calc(100% - 24px));
-    max-width: 1180px;
-    margin: 0 auto;
-    padding: 30px 34px;
-    background: #fff;
-    border: 1px solid var(--frigo-border);
-    border-radius: 16px;
-    box-shadow: 0 2px 8px rgb(15 23 42 / 5%);
-}
-.o_frigo_form .oe_title {
-    margin-bottom: 20px;
-}
-.o_frigo_form .oe_title h1,
-.o_frigo_form .oe_title .o_field_widget {
-    color: #111827;
-    font-size: 25px;
-    font-weight: 800;
-    letter-spacing: -.5px;
-}
-.o_frigo_form .o_group .o_form_label {
-    color: #64748b;
-    font-size: 11px;
-    font-weight: 700;
-}
-.o_frigo_form .o_field_widget input,
-.o_frigo_form .o_field_widget textarea,
-.o_frigo_form .o_field_widget select {
-    border-color: #e5e7eb;
-    border-radius: 8px;
-}
-.o_frigo_form .o_field_widget input:focus,
-.o_frigo_form .o_field_widget textarea:focus,
-.o_frigo_form .o_field_widget select:focus {
-    border-color: var(--frigo-blue);
-    box-shadow: 0 0 0 3px rgb(37 99 235 / 12%);
-}
-.o_frigo_form .btn-primary,
-.o_frigo_form .oe_highlight {
+.o_frigo_sheet .btn-primary,
+.o_frigo_sheet .oe_highlight {
     color: #fff;
     background: var(--frigo-blue);
     border-color: var(--frigo-blue);
     border-radius: 9px;
     font-weight: 700;
 }
-.o_frigo_form .btn-primary:hover,
-.o_frigo_form .oe_highlight:hover {
+.o_frigo_sheet .btn-primary:hover,
+.o_frigo_sheet .oe_highlight:hover {
     background: var(--frigo-blue-dark);
     border-color: var(--frigo-blue-dark);
 }
-.o_frigo_form .o_statusbar_status .o_arrow_button.o_arrow_button_current,
-.o_frigo_form .o_field_statusbar .o_arrow_button_current {
+.o_frigo_sheet .o_statusbar_status .o_arrow_button.o_arrow_button_current,
+.o_frigo_sheet .o_field_statusbar .o_arrow_button_current {
     color: var(--frigo-blue-dark);
     background: var(--frigo-blue-soft);
     border-color: var(--frigo-blue);
     font-weight: 750;
 }
-.o_frigo_form .o_notebook .nav-link.active {
-    color: var(--frigo-blue-dark);
-    border-bottom: 2px solid var(--frigo-blue);
-    font-weight: 750;
-}
-.o_frigo_form .o_chatter,
-.o_frigo_form .oe_chatter {
-    max-width: 1180px;
-    margin: 0 auto;
-}
-.o_frigo_form .o_inner_group {
-    row-gap: 12px;
-}
 @media (max-width: 767px) {
-    .o_action_manager:has(.o_frigo_list) .o_control_panel,
-    .o_action_manager:has(.o_frigo_form) .o_control_panel {
-        padding: 10px;
-    }
-    .o_frigo_form .o_form_sheet_bg {
-        padding: 8px;
-    }
-    .o_frigo_form .o_form_sheet {
-        width: 100%;
-        margin: 0;
-        padding: 16px;
+    .o_frigo_sheet {
+        width: calc(100% - 16px);
+        margin: 8px auto 16px !important;
+        padding: 16px !important;
         border-radius: 12px;
+    }
+    .o_frigo_sheet > .oe_title h1 {
+        font-size: 21px;
     }
 }
