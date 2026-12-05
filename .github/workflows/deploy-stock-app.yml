@@ -1,0 +1,135 @@
+name: Deploy Stock app (isolated service)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/trigger-stock-deploy.txt"
+      - ".github/workflows/deploy-stock-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stock-app-production
+  cancel-in-progress: false
+
+jobs:
+  deploy-stock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Stock application
+        uses: actions/checkout@v4
+        with:
+          repository: tunbest/stock
+          ref: main
+          path: stock-src
+
+      - name: Validate Stock build
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: stock-src/package-lock.json
+      - name: Install dependencies
+        working-directory: stock-src
+        run: npm install --no-audit --no-fund
+      - name: Build frontend and backend
+        working-directory: stock-src
+        run: npm run build
+
+      - name: Configure VPS SSH
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY; do
+            [[ -n "${!name}" ]] || { echo "::error::Missing GitHub secret: $name"; exit 1; }
+          done
+          PORT="${VPS_PORT:-22}"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 600 ~/.ssh/known_hosts
+
+      - name: Package Stock application
+        run: |
+          set -euo pipefail
+          tar --exclude=.git --exclude=node_modules --exclude=dist --exclude=.env -czf stock-source.tar.gz -C stock-src .
+      - name: Transfer application to VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'mkdir -p /root/stock-app'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes stock-source.tar.gz "$VPS_USER@$VPS_HOST:/tmp/stock-source.tar.gz"
+
+      - name: Deploy Stock without modifying Odoo
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+        run: |
+          set -euo pipefail
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
+          set -euo pipefail
+          APP_DIR=/root/stock-app
+          docker network inspect shared_network >/dev/null
+          tar -xzf /tmp/stock-source.tar.gz -C "$APP_DIR"
+          rm -f /tmp/stock-source.tar.gz
+          cd "$APP_DIR"
+
+          # Keep production secrets and the PostgreSQL data volume across deployments.
+          if [ ! -s .env ]; then
+            DB_PASSWORD="$(openssl rand -hex 32)"
+            SESSION_SECRET="$(openssl rand -hex 48)"
+            INITIAL_ADMIN_PASSWORD="$(openssl rand -base64 36 | tr -dc 'A-Za-z0-9' | head -c 32)"
+            umask 077
+            cat > .env <<EOF
+          DB_HOST=stock-db
+          DB_PORT=5432
+          DB_USER=stock_app
+          DB_PASSWORD=$DB_PASSWORD
+          DB_DATABASE=stock
+          SESSION_SECRET=$SESSION_SECRET
+          INITIAL_ADMIN_EMAIL=admin@stock.local
+          INITIAL_ADMIN_PASSWORD=$INITIAL_ADMIN_PASSWORD
+          EOF
+            cat > /root/stock-app/INITIAL_ADMIN_CREDENTIALS.txt <<EOF
+          URL: http://85.215.215.242:3500
+          Email: admin@stock.local
+          Password: $INITIAL_ADMIN_PASSWORD
+          Change this password after the first login.
+          EOF
+            chmod 600 .env /root/stock-app/INITIAL_ADMIN_CREDENTIALS.txt
+          fi
+
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml build --pull
+          docker compose -f compose.yaml up -d --remove-orphans
+
+          READY=0
+          for attempt in $(seq 1 36); do
+            if curl -fsS http://127.0.0.1:3500/health >/dev/null; then READY=1; break; fi
+            sleep 5
+          done
+          if [ "$READY" != "1" ]; then
+            docker compose -f compose.yaml ps
+            docker compose -f compose.yaml logs --tail=120 stock-app stock-db
+            exit 1
+          fi
+          docker compose -f compose.yaml ps
+          curl -fsS http://127.0.0.1:3500/health
+          echo
+          echo "SUCCESS: Stock app is healthy on port 3500 on shared_network."
+          echo "Odoo containers, database and volumes were not stopped or changed."
+          REMOTE
