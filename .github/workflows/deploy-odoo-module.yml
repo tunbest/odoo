@@ -48,7 +48,7 @@ jobs:
 
       - name: Configure SSH
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
         run: |
@@ -62,7 +62,7 @@ jobs:
 
       - name: Transfer addon to VPS
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           MODULE_NAME: ${{ inputs.module_name }}
@@ -75,7 +75,7 @@ jobs:
 
       - name: Backup database, install addon and replace Odoo container
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
           MODULE_NAME: ${{ inputs.module_name }}
