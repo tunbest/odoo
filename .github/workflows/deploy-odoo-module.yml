@@ -24,7 +24,7 @@ jobs:
 
       - name: Validate addon and deployment secrets
         env:
-          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           MODULE_NAME: ${{ inputs.module_name }}
