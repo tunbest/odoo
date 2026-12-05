@@ -1,38 +1,45 @@
-name: Deploy Odoo to VPS
+name: Deploy Odoo 19 to VPS
 
 on:
   push:
     branches:
       - main
+    paths:
+      - "compose.yaml"
+      - "config/**"
+      - ".github/workflows/deploy-vps.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: odoo-vps-deploy
+  group: odoo19-vps-deploy
   cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Deploy on VPS
+    name: Deploy Odoo 19 Compose stack
     runs-on: ubuntu-latest
     steps:
-      - name: Validate deployment secrets
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate VPS secrets and compose file
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
           VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
-          VPS_PROJECT_PATH: ${{ secrets.VPS_PROJECT_PATH }}
         run: |
           set -eu
-          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS VPS_PROJECT_PATH; do
+          for name in VPS_HOST VPS_USER VPS_SSH_KEY VPS_KNOWN_HOSTS; do
             if [ -z "${!name}" ]; then
               echo "::error::Missing GitHub secret: $name"
               exit 1
             fi
           done
+          test -f compose.yaml
 
       - name: Configure SSH
         env:
@@ -45,34 +52,54 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Clone or update project and restart services
+      - name: Validate Compose configuration
+        run: docker compose -f compose.yaml config -q
+
+      - name: Copy Compose file to /root/odoo19
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
-          VPS_PROJECT_PATH: ${{ secrets.VPS_PROJECT_PATH }}
         run: |
           set -eu
           PORT="${VPS_PORT:-22}"
           ssh -i ~/.ssh/id_ed25519 -p "$PORT" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
             "$VPS_USER@$VPS_HOST" \
-            "PROJECT_PATH='$VPS_PROJECT_PATH' REPO_URL='https://github.com/tunbest/odoo.git' bash -s" <<'REMOTE'
+            'mkdir -p /root/odoo19'
+          scp -i ~/.ssh/id_ed25519 -P "$PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            compose.yaml "$VPS_USER@$VPS_HOST:/root/odoo19/compose.yaml"
+
+      - name: Deploy Odoo 19
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -eu
+          PORT="${VPS_PORT:-22}"
+          ssh -i ~/.ssh/id_ed25519 -p "$PORT" \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
           set -euo pipefail
+          cd /root/odoo19
 
-          if [ -d "$PROJECT_PATH/.git" ]; then
-            git -C "$PROJECT_PATH" fetch origin main
-            git -C "$PROJECT_PATH" pull --ff-only origin main
-          else
-            mkdir -p "$(dirname "$PROJECT_PATH")"
-            git clone --branch main --single-branch "$REPO_URL" "$PROJECT_PATH"
-          fi
+          test -d /root/enterprise || {
+            echo "::error::Missing /root/enterprise (Odoo Enterprise addons)"
+            exit 1
+          }
+          test -f /root/odoo19/config/odoo.conf || {
+            echo "::error::Missing /root/odoo19/config/odoo.conf"
+            exit 1
+          }
+          docker network inspect shared_network >/dev/null 2>&1 || {
+            echo "::error::Docker network shared_network does not exist"
+            exit 1
+          }
 
-          cd "$PROJECT_PATH"
-          if [ -f compose.yaml ] || [ -f compose.yml ] || [ -f docker-compose.yml ]; then
-            docker compose up -d --build
-          else
-            echo "No Docker Compose file found; source synchronized, no containers restarted."
-          fi
+          docker compose -f compose.yaml config -q
+          docker compose -f compose.yaml pull
+          docker compose -f compose.yaml up -d
+          docker compose -f compose.yaml ps
           REMOTE
