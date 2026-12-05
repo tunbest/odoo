@@ -1,26 +1,26 @@
 import { defineConfig } from "vite";
-import { resolve } from "node:path";
+import { resolve, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
 
 export default defineConfig({
-  root: __dirname,
+  root: here,
   base: "/frigo_management/static/lib/frigo_react/",
-  plugins: [],
   build: {
-    outDir: resolve(__dirname, "../static/lib/frigo_react"),
+    outDir: resolve(here, "../static/lib/frigo_react"),
     emptyOutDir: true,
     cssCodeSplit: false,
     sourcemap: false,
     minify: "esbuild",
     lib: {
-      entry: resolve(__dirname, "src/main.jsx"),
+      entry: resolve(here, "src/main.jsx"),
       name: "FrigoReact",
       formats: ["iife"],
       fileName: () => "frigo_react.js"
     },
     rollupOptions: {
-      output: {
-        assetFileNames: "frigo_react.[ext]"
-      }
+      output: { assetFileNames: "frigo_react.[ext]" }
     }
   }
 });
