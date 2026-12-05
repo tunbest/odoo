@@ -104,9 +104,8 @@ jobs:
           }
 
           docker compose -f compose.yaml config -q
-          docker compose -f compose.yaml pull
-          # Remove the temporary nginx container only; keep all named database volumes.
-          docker compose -f compose.yaml up -d --remove-orphans
+          # Start only services declared in this Compose file; do not remove orphan containers.
+          docker compose -f compose.yaml up -d
 
           # Production database is explicitly pinned. Never auto-select another database.
           TARGET_DB="frigo"
@@ -129,7 +128,10 @@ jobs:
           fi
           echo "Deployment target explicitly verified: $TARGET_DB (website=$WEBSITE_STATE)."
 
-          MODULE_STATE="$(docker compose exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
+          # Confirm the module files are visible through the mounted extra-addons directory.
+          docker compose -f compose.yaml exec -T odoo sh -lc 'test -f /mnt/extra-addons/sbiba_website/__manifest__.py'
+
+          MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1" 2>/dev/null || true)"
           if [ "$MODULE_STATE" = "installed" ]; then
             MODULE_ACTION="-u"
           else
@@ -148,5 +150,20 @@ jobs:
           MODULE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT state FROM ir_module_module WHERE name='sbiba_website' LIMIT 1")"
           echo "SBIBA module installation state: $MODULE_STATE"
           test "$MODULE_STATE" = "installed"
+
+          PAGE_COUNT="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT COUNT(*) FROM ir_model_data WHERE module='sbiba_website' AND name='page_home' AND model='website.page'")"
+          if [ "$PAGE_COUNT" != "1" ]; then
+            echo "::error::SBIBA homepage external ID was not created in '$TARGET_DB'."
+            exit 1
+          fi
+
+          PAGE_STATE="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT p.is_published::text || '|' || COALESCE(p.url, '') || '|' || COALESCE(v.key, '') FROM website_page p JOIN ir_model_data d ON d.model='website.page' AND d.res_id=p.id AND d.module='sbiba_website' AND d.name='page_home' JOIN ir_ui_view v ON v.id=p.view_id")"
+          echo "SBIBA homepage state: $PAGE_STATE"
+          test "$PAGE_STATE" = "true|/|sbiba_website.page_home"
+
+          WEBSITE_NAME="$(docker compose -f compose.yaml exec -T db psql -U odoo -d "$TARGET_DB" -Atc "SELECT name FROM website WHERE id=1")"
+          echo "Website name: $WEBSITE_NAME"
+          test "$WEBSITE_NAME" = "SBIBA"
+
           docker compose -f compose.yaml ps
           REMOTE
