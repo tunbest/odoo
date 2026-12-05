@@ -13,7 +13,7 @@ services:
       - shared_network
 
   odoo:
-    image: odoo19-custom:19.0
+    image: odoo19-clean:19.0
     build:
       context: .
       dockerfile: Dockerfile
@@ -27,7 +27,7 @@ services:
       - odoo19-data:/var/lib/odoo
       - /root/enterprise:/mnt/enterprise:ro
       - ./config/odoo.conf:/etc/odoo/odoo.conf:ro
-    command: ["/bin/bash", "/usr/local/bin/odoo-with-extra-addons.sh"]
+    command: ["/bin/bash", "/usr/local/bin/odoo-entrypoint.sh"]
     networks:
       - shared_network
 
