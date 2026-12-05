@@ -1,4 +1,4 @@
-from odoo import models, _
+from odoo import fields, models, _
 from odoo.exceptions import UserError
 
 
@@ -76,7 +76,7 @@ class FrigoMovement(models.Model):
             location.sudo().write({
                 "crate_qty": new_quantity,
                 "state": "done" if new_quantity == 0 else "open",
-                "exit_date": self.env.fields.Datetime.now() if new_quantity == 0 else False,
+                "exit_date": fields.Datetime.now() if new_quantity == 0 else False,
             })
             remaining -= quantity
         if remaining > 0:
