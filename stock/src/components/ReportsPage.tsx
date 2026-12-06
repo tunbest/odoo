@@ -31,6 +31,45 @@ interface ClientMetrics {
 const ReportsPage: React.FC<ReportsPageProps> = ({ movements, settings, rooms, locations, invoices, clients, reglements, contracts }) => {
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [showCurve, setShowCurve] = useState(true);
+  const [period, setPeriod] = useState<'30d' | '90d' | '12m'>('12m');
+  const periodStart = useMemo(() => {
+    const date = new Date();
+    if (period === '30d') date.setDate(date.getDate() - 29);
+    else if (period === '90d') date.setDate(date.getDate() - 89);
+    else date.setMonth(date.getMonth() - 11, 1);
+    date.setHours(0, 0, 0, 0);
+    return date;
+  }, [period]);
+  const filteredMovements = useMemo(() => movements.filter(m => {
+    const date = new Date(m.date);
+    return !Number.isNaN(date.getTime()) && date >= periodStart && date <= new Date();
+  }), [movements, periodStart]);
+  const formatMoney = (value: number) => `${Math.round(value || 0).toLocaleString('fr-FR')} ${settings.currencySymbol || ''}`;
+  const exportCsv = () => {
+    const rows = [
+      ['Rapport Frigo', 'Période', period === '30d' ? '30 derniers jours' : period === '90d' ? '90 derniers jours' : '12 derniers mois'],
+      ['Indicateur', 'Valeur'],
+      ['CA ventes', reportsData?.reportStats.totalSalesRevenue || 0],
+      ['CA locations clôturées', reportsData?.reportStats.totalLocationsRevenue || 0],
+      ['Paiements reçus', paymentStatusData.find(item => item.label === 'Payé')?.value || 0],
+      ['Reste à payer estimé', paymentStatusData.find(item => item.label.startsWith('En attente'))?.value || 0],
+      ['Caisses actuellement en stock', reportsData?.reportStats.totalCratesInStock || 0],
+      ['Contrats actifs', reportsData?.reportStats.activeContracts || 0],
+      [],
+      ['Date', 'Client', 'Opération', 'Caisses', 'Montant'],
+      ...filteredMovements.map(m => {
+        const client = clients.find(item => item.id === m.clientId);
+        return [new Date(m.date).toLocaleDateString('fr-FR'), client ? `${client.nom} ${client.prenom}` : 'Client inconnu', m.type, Number(m.nbCaisse) || 0, Number((m as any).montantTotal ?? (m as any).loyer ?? (m as any).caution ?? 0)];
+      })
+    ];
+    const csv = '\uFEFF' + rows.map(row => row.map(value => '"' + String(value ?? '').replace(/"/g, '""') + '"').join(';')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rapport-frigo-${period}-${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
 
   const clientMetricsList = useMemo<ClientMetrics[]>(() => {
     const colors = [
@@ -115,7 +154,8 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ movements, settings, rooms, l
 
       // Ensure we have months sorted properly
       const today = new Date();
-      for (let i = 5; i >= 0; i--) {
+      const monthsToShow = period === '30d' ? 1 : period === '90d' ? 3 : 12;
+      for (let i = monthsToShow - 1; i >= 0; i--) {
         const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
         const key = d.toISOString().substring(0, 7);
         const label = d.toLocaleDateString('fr-FR', { year: 'numeric', month: 'short' });
@@ -123,7 +163,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ movements, settings, rooms, l
         locationsMonthlyMap.set(key, { label, total: 0 });
       }
 
-      movements.forEach(m => {
+      filteredMovements.forEach(m => {
         const dateObj = new Date(m.date);
         if (isNaN(dateObj.getTime())) return;
 
@@ -181,10 +221,10 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ movements, settings, rooms, l
       console.error("Erreur calcul rapports:", err);
       return null;
     }
-  }, [movements, locations, settings.currencySymbol, contracts]);
+  }, [filteredMovements, locations, settings.currencySymbol, contracts, period]);
 
   const paymentStatusData = useMemo(() => {
-    const statusTotals = movements
+    const statusTotals = filteredMovements
       .filter(m => m.type === MovementType.LocationOut)
       .reduce((acc, m) => {
         const hasTotal = (m as any).montantTotal !== undefined && (m as any).montantTotal !== null;
@@ -221,7 +261,7 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ movements, settings, rooms, l
       { label: 'Payé', value: statusTotals['Payé'] || 0, color: '#16a34a' },
       { label: 'En attente (dont en cours)', value: statusTotals['En attente'] || 0, color: '#f97316' },
     ].filter(item => item.value > 0);
-  }, [movements, locations, settings, reglements]);
+  }, [filteredMovements, locations, settings, reglements]);
 
   const selectedClientDetails = useMemo(() => {
     if (!selectedClientId) return null;
@@ -363,9 +403,23 @@ const ReportsPage: React.FC<ReportsPageProps> = ({ movements, settings, rooms, l
 
   return (
     <div className="space-y-8 pb-8">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-800">Rapports d'Activité</h1>
-        <p className="text-sm text-gray-500 font-medium">Analyse approfondie de vos performances commerciales et de l'état de vos règlements.</p>
+      <div className="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-gray-800">Rapports & analyses</h1>
+          <p className="text-sm text-gray-500 font-medium">Pilotage commercial, activité des chambres froides et suivi des encaissements.</p>
+          <p className="text-xs text-gray-400 mt-1">CA et règlements sur la période choisie · Stock et contrats à l'état actuel.</p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-xl border border-gray-200 bg-white p-1 shadow-sm">
+            {([{ value: '30d', label: '30 jours' }, { value: '90d', label: '90 jours' }, { value: '12m', label: '12 mois' }] as const).map(option => (
+              <button key={option.value} onClick={() => setPeriod(option.value)} className={`px-3 py-2 rounded-lg text-xs font-bold transition-colors ${period === option.value ? 'bg-primary-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'}`}>
+                {option.label}
+              </button>
+            ))}
+          </div>
+          <button onClick={exportCsv} className="px-3 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-semibold text-gray-700 hover:bg-gray-50 shadow-sm">↓ Export Excel / CSV</button>
+          <button onClick={() => window.print()} className="px-3 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-semibold hover:bg-slate-700 shadow-sm">▤ Imprimer / PDF</button>
+        </div>
       </div>
 
       {/* KPI Stats Grid */}
