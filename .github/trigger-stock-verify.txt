@@ -1,1 +1,1 @@
-Run read-only Stock and reverse-proxy diagnostics. No production service will be restarted.
+Run read-only Stock and reverse-proxy diagnostics after SSH formatting correction.
