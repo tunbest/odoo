@@ -43,7 +43,7 @@ async function generateContractPdf(contract, clientSignature) {
     section('3. Quantités et conditions financières', 'Nombre de caisses : ' + clean(contract.nbcaisse ?? contract.nbCaisse, '0') + '\\nCaution : ' + money(contract.caution, currency) + '\\nAvance enregistrée : ' + money(contract.avance, currency));
     section('4. Engagement', 'Les parties reconnaissent avoir pris connaissance des informations et conditions indiquées dans le présent document. Les modalités particulières applicables sont celles convenues entre les parties et enregistrées dans le contrat.');
     section('5. Validation électronique', 'Statut : Signé électroniquement\\nDate et heure de signature : ' + (contract.signedat || contract.signedAt ? new Date(contract.signedat || contract.signedAt).toLocaleString('fr-FR') : '—') + '\\nRéférence du contrat : ' + contract.id);
-    if (clientSignature && /^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(clientSignature)) {
+    if (typeof clientSignature === 'string' && clientSignature.startsWith('data:image/png;base64,') && /^[A-Za-z0-9+/]+={0,2}$/.test(clientSignature.slice('data:image/png;base64,'.length))) {
         const image = Buffer.from(clientSignature.slice('data:image/png;base64,'.length), 'base64');
         if (image.length > 0 && image.length <= 1100000) {
             if (doc.y > 630) doc.addPage();
