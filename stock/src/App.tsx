@@ -197,7 +197,8 @@ const App: React.FC = () => {
       invoices,
       settings,
       movements,
-      reglements
+      reglements,
+      contracts
     };
 
     if (!allowedPages.includes(currentPage)) {
