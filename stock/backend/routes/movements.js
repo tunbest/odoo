@@ -182,7 +182,7 @@ async function fifoRestore(connection, clientId, productId, roomId, amount) {
     }
 
     if (remaining > 0) {
-        console.warn(`fifoRestore: Could not find original records to restore ${remaining} caisses completely.`);
+        throw new Error(`Restauration FIFO impossible : ${remaining} caisses n'ont pas pu être réaffectées. Opération annulée.`);
     }
 }
 
@@ -387,6 +387,7 @@ router.post('/', async (req, res) => {
 
             const cautionPerCrate = settings ? (parseFloat(settings.cautionpercrate ?? settings.cautionPerCrate) || 0) : 0;
             const caution = nbCaisse * cautionPerCrate;
+            const montantTotal = caution;
             const initialPaymentStatus = montantTotal <= 0 ? 'Payé' : 'En attente';
 
             await connection.query(
