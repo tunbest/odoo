@@ -2,7 +2,7 @@ const PDFDocument = require('pdfkit');
 
 function clean(value, fallback = '—') {
     if (value === undefined || value === null || String(value).trim() === '') return fallback;
-    return String(value).replace(/[\\r\\n]+/g, ' ').trim();
+    return String(value).replace(/[\r\n]+/g, ' ').trim();
 }
 
 function money(value, currency) {
@@ -38,11 +38,11 @@ async function generateContractPdf(contract, clientSignature) {
         doc.moveDown(0.35).font('Helvetica').fontSize(10).fillColor('#1f2937').text(body, { lineGap: 3 });
         doc.moveDown(1);
     };
-    section('1. Parties au contrat', 'Société : ' + company + '\\nClient : ' + clean(client) + '\\nAdresse : ' + clean(contract.companyaddress || contract.companyAddress) + '\\nTéléphone : ' + clean(contract.companyphone || contract.companyPhone) + '\\nIdentifiant fiscal : ' + clean(contract.fiscalid || contract.fiscalId));
-    section('2. Objet et durée', 'Type de contrat : ' + clean(contract.type) + '\\nDate de création : ' + date(contract.date) + '\\nPériode / durée : ' + clean(contract.periode));
-    section('3. Quantités et conditions financières', 'Nombre de caisses : ' + clean(contract.nbcaisse ?? contract.nbCaisse, '0') + '\\nCaution : ' + money(contract.caution, currency) + '\\nAvance enregistrée : ' + money(contract.avance, currency));
+    section('1. Parties au contrat', 'Société : ' + company + '\nClient : ' + clean(client) + '\nAdresse : ' + clean(contract.companyaddress || contract.companyAddress) + '\nTéléphone : ' + clean(contract.companyphone || contract.companyPhone) + '\nIdentifiant fiscal : ' + clean(contract.fiscalid || contract.fiscalId));
+    section('2. Objet et durée', 'Type de contrat : ' + clean(contract.type) + '\nDate de création : ' + date(contract.date) + '\nPériode / durée : ' + clean(contract.periode));
+    section('3. Quantités et conditions financières', 'Nombre de caisses : ' + clean(contract.nbcaisse ?? contract.nbCaisse, '0') + '\nCaution : ' + money(contract.caution, currency) + '\nAvance enregistrée : ' + money(contract.avance, currency));
     section('4. Engagement', 'Les parties reconnaissent avoir pris connaissance des informations et conditions indiquées dans le présent document. Les modalités particulières applicables sont celles convenues entre les parties et enregistrées dans le contrat.');
-    section('5. Validation électronique', 'Statut : Signé électroniquement\\nDate et heure de signature : ' + (contract.signedat || contract.signedAt ? new Date(contract.signedat || contract.signedAt).toLocaleString('fr-FR') : '—') + '\\nRéférence du contrat : ' + contract.id);
+    section('5. Validation électronique', 'Statut : Signé électroniquement\nDate et heure de signature : ' + (contract.signedat || contract.signedAt ? new Date(contract.signedat || contract.signedAt).toLocaleString('fr-FR') : '—') + '\nRéférence du contrat : ' + contract.id);
     if (typeof clientSignature === 'string' && clientSignature.startsWith('data:image/png;base64,') && /^[A-Za-z0-9+/]+={0,2}$/.test(clientSignature.slice('data:image/png;base64,'.length))) {
         const image = Buffer.from(clientSignature.slice('data:image/png;base64,'.length), 'base64');
         if (image.length > 0 && image.length <= 1100000) {
