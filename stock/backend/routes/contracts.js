@@ -235,7 +235,7 @@ router.put('/public/:id/sign', async (req, res) => {
             return res.status(409).json({ message: 'Ce contrat a déjà été signé.' });
         }
         const signedAt = new Date();
-        await connection.query("UPDATE contracts SET signature = $1, signedat = $2, status = 'Actif' WHERE id = $3", [signature, signedAt, req.params.id]);
+        await connection.query("UPDATE contracts SET signature = $1, signedat = $2, status = 'Actif', signingtokenhash = NULL, signingexpiresat = NULL WHERE id = $3", [signature, signedAt, req.params.id]);
         await connection.query('COMMIT');
 
         // E-mail delivery is best-effort; the signed record remains saved if SMTP is unavailable.
