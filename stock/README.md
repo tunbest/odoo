@@ -38,6 +38,8 @@ Pour le lire en SSH : `sudo cat /root/stock-app/INITIAL_ADMIN_CREDENTIALS.txt`. 
 
 ## Application Android
 
+Build automatisé : Android (APK debug).
+
 L'application Android utilise Capacitor et se connecte au service de production
 `https://frigo.tfsn.dev`. Elle partage les mêmes comptes, droits et données que
 l'application web.
