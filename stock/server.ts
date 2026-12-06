@@ -128,13 +128,13 @@ async function startServer() {
     res.setHeader("Cross-Origin-Opener-Policy", "same-origin");
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: http://85.215.215.242:3500 capacitor:; frame-src 'self' blob:;"
+      "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: https: capacitor:; frame-src 'self' blob:;"
     );
     next();
   });
 
   const allowedOrigins = new Set(
-    (process.env.APP_ORIGINS || "capacitor://localhost,http://localhost,http://localhost:3500,http://127.0.0.1:3500,http://85.215.215.242:3500")
+    (process.env.APP_ORIGINS || (process.env.NODE_ENV === "production" ? "capacitor://localhost" : "capacitor://localhost,http://localhost,http://localhost:3500,http://127.0.0.1:3500"))
       .split(",").map(value => value.trim()).filter(Boolean)
   );
   if (process.env.FRONTEND_URL) {
@@ -192,15 +192,30 @@ async function startServer() {
       if (adminOnly && currentUser.role !== "admin") {
         return res.status(403).json({ message: "Accès réservé à l'administrateur." });
       }
-      if (currentUser.role !== "admin") {
-        const isRead = req.method === "GET" || req.method === "HEAD";
-        const route = matchingPrefix(req.path, Object.keys(isRead ? readAccess : writeAccess));
-        const requiredPages = route ? (isRead ? readAccess[route] : [writeAccess[route]]) : undefined;
-        if (requiredPages && !requiredPages.some(page => currentUser.permissions[page] === true)) {
-          return res.status(403).json({ message: "Vous ne disposez pas des droits nécessaires pour cette rubrique." });
-        }
-        if (req.path.startsWith("/settings") && req.method !== "GET") {
-          return res.status(403).json({ message: "Modification réservée à l'administrateur." });
+      const method = req.method.toUpperCase();
+      const isRead = method === "GET" || method === "HEAD";
+      const isAuthMe = req.path === "/auth/me" && isRead;
+      const isAdminRoute = req.path.startsWith("/users") || req.path.startsWith("/permissions") ||
+        req.path.startsWith("/settings/db-config") || req.path.startsWith("/settings/test-db-connection") ||
+        req.path === "/settings/reset-data";
+      if (isAdminRoute && currentUser.role !== "admin") {
+        return res.status(403).json({ message: "Accès réservé à l'administrateur." });
+      }
+      if (!isAuthMe && !isAdminRoute) {
+        if (req.path === "/settings" || req.path === "/settings/") {
+          if (!isRead && currentUser.role !== "admin") {
+            return res.status(403).json({ message: "Modification réservée à l'administrateur." });
+          }
+          if (!isRead && currentUser.role === "admin") return next();
+        } else {
+          const route = matchingPrefix(req.path, Object.keys(isRead ? readAccess : writeAccess));
+          if (!route) return res.status(403).json({ message: "Route API non autorisée : aucune permission déclarée." });
+          if (currentUser.role !== "admin") {
+            const requiredPages = isRead ? readAccess[route] : [writeAccess[route]];
+            if (!requiredPages?.some(page => currentUser.permissions[page] === true)) {
+              return res.status(403).json({ message: "Vous ne disposez pas des droits nécessaires pour cette rubrique." });
+            }
+          }
         }
       }
       next();
