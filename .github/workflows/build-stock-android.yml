@@ -2,6 +2,10 @@ name: Build Stock Android APK
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'stock/**'
+      - '.github/workflows/build-stock-android.yml'
 
 permissions:
   contents: read
