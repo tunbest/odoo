@@ -34,3 +34,14 @@ Pour le lire en SSH : `sudo cat /root/stock-app/INITIAL_ADMIN_CREDENTIALS.txt`. 
 - Les opérations critiques sont journalisées.
 - Les mots de passe et secrets de production restent sur le VPS et ne doivent jamais être commités.
 - La configuration PostgreSQL en production reste gérée par Docker et les variables d'environnement du VPS.
+
+
+## Application Android
+
+L'application Android utilise Capacitor et se connecte au service de production
+`https://frigo.tfsn.dev`. Elle partage les mêmes comptes, droits et données que
+l'application web.
+
+Pour générer l'APK, lancer le workflow GitHub Actions **Build Stock Android APK**
+(depuis Actions > Build Stock Android APK > Run workflow). L'APK de test est
+publié comme artifact `stock-android-apk` à télécharger depuis l'exécution du workflow.
