@@ -1,1 +1,1 @@
-Run read-only Stock and reverse-proxy diagnostics after SSH formatting correction.
+Collect Cloudflare and Traefik proxy logs to identify the 502 upstream.
