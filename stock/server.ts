@@ -173,7 +173,10 @@ async function startServer() {
   app.use("/api/contracts/public", publicSigningRateLimit);
 
   app.use("/api", async (req: AuthRequest, res, next) => {
-    if (req.path === "/auth/login" || req.path.startsWith("/contracts/public/")) return next();
+    const isPublicLogin = req.path === "/auth/login" && req.method === "POST";
+    const isPublicContractRead = /^\\/contracts\\/public\\/[^/]+$/.test(req.path) && req.method === "GET";
+    const isPublicContractSign = /^\\/contracts\\/public\\/[^/]+\\/sign$/.test(req.path) && req.method === "PUT";
+    if (isPublicLogin || isPublicContractRead || isPublicContractSign) return next();
     const header = req.headers.authorization || "";
     const tokenPayload = header.startsWith("Bearer ") ? verifyToken(header.slice(7)) : null;
     if (!tokenPayload) return res.status(401).json({ message: "Session invalide ou expirée. Veuillez vous reconnecter." });
