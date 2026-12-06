@@ -61,7 +61,7 @@ jobs:
           echo "=== DOCKER NETWORK MEMBERS ==="
           docker network inspect shared_network --format '{{range .Containers}}{{println .Name .IPv4Address}}{{end}}' 2>&1 || true
           echo "=== CLOUDFLARE CONTAINER ==="
-          docker inspect -f 'Image={{.Config.Image}} State={{.State.Status}} Exit={{.State.ExitCode}} Error={{.State.Error}} Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}} Cmd={{json .Config.Cmd}}' cloudflare 2>&1 || true
+          docker inspect -f 'Image={{.Config.Image}} State={{.State.Status}} Exit={{.State.ExitCode}} Error={{.State.Error}} Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}}' cloudflare 2>&1 || true
           docker logs --tail 80 cloudflare 2>&1 || true
           echo "=== TRAEFIK PROXY CONTAINER ==="
           docker inspect -f 'Image={{.Config.Image}} State={{.State.Status}} Exit={{.State.ExitCode}} Error={{.State.Error}} Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}} Cmd={{json .Config.Cmd}}' proxy 2>&1 || true
