@@ -47,3 +47,6 @@ l'application web.
 Pour générer l'APK, lancer le workflow GitHub Actions **Build Stock Android APK**
 (depuis Actions > Build Stock Android APK > Run workflow). L'APK de test est
 publié comme artifact `stock-android-apk` à télécharger depuis l'exécution du workflow.
+
+
+Android APK build is triggered automatically by changes in `stock/`.
