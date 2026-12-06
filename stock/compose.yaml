@@ -37,8 +37,6 @@ services:
       DB_USER: ${DB_USER:-stock_app}
       DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set in .env}
       DB_DATABASE: ${DB_DATABASE:-stock}
-    ports:
-      - "3500:3500"
     networks:
       - stock-internal
       - shared_network
