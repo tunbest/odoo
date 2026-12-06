@@ -64,7 +64,7 @@ jobs:
           docker inspect -f 'Image={{.Config.Image}} State={{.State.Status}} Exit={{.State.ExitCode}} Error={{.State.Error}} Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}}' cloudflare 2>&1 || true
           docker logs --tail 80 cloudflare 2>&1 || true
           echo "=== TRAEFIK PROXY CONTAINER ==="
-          docker inspect -f 'Image={{.Config.Image}} State={{.State.Status}} Exit={{.State.ExitCode}} Error={{.State.Error}} Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}} Cmd={{json .Config.Cmd}}' proxy 2>&1 || true
+          docker inspect -f 'Image={{.Config.Image}} State={{.State.Status}} Exit={{.State.ExitCode}} Error={{.State.Error}} Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}}' proxy 2>&1 || true
           docker logs --tail 100 proxy 2>&1 || true
           echo "=== STOCK LOGS ==="
           docker logs --tail 60 stock-app 2>&1 || true
