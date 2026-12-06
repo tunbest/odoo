@@ -1,4 +1,3 @@
-const isNative = typeof window !== 'undefined' && (!window.location.protocol.startsWith('http') || (window.location.hostname === 'localhost' && window.location.port === ''));
 const BASE_URL = '/api';
 const TOKEN_KEY = 'inventory_access_token';
 
