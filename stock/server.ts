@@ -133,15 +133,31 @@ async function startServer() {
     next();
   });
 
-  const allowedOrigins = new Set((process.env.APP_ORIGINS || "capacitor://localhost,http://localhost,http://localhost:3500,http://127.0.0.1:3500,http://85.215.215.242:3500")
-    .split(",").map(value => value.trim()).filter(Boolean));
+  const allowedOrigins = new Set(
+    (process.env.APP_ORIGINS || "capacitor://localhost,http://localhost,http://localhost:3500,http://127.0.0.1:3500,http://85.215.215.242:3500")
+      .split(",").map(value => value.trim()).filter(Boolean)
+  );
   if (process.env.FRONTEND_URL) {
     try { allowedOrigins.add(new URL(process.env.FRONTEND_URL).origin); } catch { /* invalid optional URL is ignored */ }
   }
   app.use((req, res, next) => {
     const origin = req.get("origin");
     if (origin) {
-      if (!allowedOrigins.has(origin)) return res.status(403).json({ message: "Origine non autorisée." });
+      let isSameOrigin = false;
+      try {
+        // Cloudflare terminates HTTPS before forwarding to this HTTP container.
+        // Compare hostnames rather than req.protocol so the public HTTPS origin
+        // is still recognized as same-origin behind the tunnel.
+        const originUrl = new URL(origin);
+        const requestHost = (req.get("host") || "").toLowerCase();
+        isSameOrigin = originUrl.host.toLowerCase() === requestHost;
+      } catch {
+        return res.status(403).json({ message: "Origine non autorisée." });
+      }
+
+      if (!isSameOrigin && !allowedOrigins.has(origin)) {
+        return res.status(403).json({ message: "Origine non autorisée." });
+      }
       res.setHeader("Access-Control-Allow-Origin", origin);
       res.setHeader("Vary", "Origin");
       res.setHeader("Access-Control-Allow-Headers", "Authorization, Content-Type");
