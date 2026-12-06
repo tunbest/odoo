@@ -101,7 +101,7 @@ jobs:
           INITIAL_ADMIN_PASSWORD=$INITIAL_ADMIN_PASSWORD
           EOF
             cat > /root/stock-app/INITIAL_ADMIN_CREDENTIALS.txt <<EOF
-          URL: http://85.215.215.242:3500
+          URL: https://frigo.tfsn.dev
           Email: admin@stock.local
           Password: $INITIAL_ADMIN_PASSWORD
           Change this password after the first login.
