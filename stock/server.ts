@@ -174,8 +174,8 @@ async function startServer() {
 
   app.use("/api", async (req: AuthRequest, res, next) => {
     const isPublicLogin = req.path === "/auth/login" && req.method === "POST";
-    const isPublicContractRead = /^\\/contracts\\/public\\/[^/]+$/.test(req.path) && req.method === "GET";
-    const isPublicContractSign = /^\\/contracts\\/public\\/[^/]+\\/sign$/.test(req.path) && req.method === "PUT";
+    const isPublicContractRead = req.path.startsWith("/contracts/public/") && req.path.split("/").length === 4 && req.method === "GET";
+    const isPublicContractSign = req.path.startsWith("/contracts/public/") && req.path.split("/").length === 5 && req.path.endsWith("/sign") && req.method === "PUT";
     if (isPublicLogin || isPublicContractRead || isPublicContractSign) return next();
     const header = req.headers.authorization || "";
     const tokenPayload = header.startsWith("Bearer ") ? verifyToken(header.slice(7)) : null;
