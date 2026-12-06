@@ -1,1 +1,1 @@
-Verify Stock app health, port 3500 and shared_network membership after the latest deployment.
+Run read-only Stock and reverse-proxy diagnostics. No production service will be restarted.
