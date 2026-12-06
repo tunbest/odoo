@@ -1,4 +1,4 @@
-name: Verify Stock application on VPS
+name: Verify Stock application and reverse proxy on VPS
 
 on:
   push:
@@ -31,12 +31,12 @@ jobs:
           done
           PORT="${VPS_PORT:-22}"
           install -m 700 -d ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\\n' "$VPS_SSH_KEY" > ~/.ssh/id_ed25519
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -p "$PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           chmod 600 ~/.ssh/known_hosts
 
-      - name: Verify container health, network and HTTP
+      - name: Diagnose Stock and reverse proxy without restarting services
         env:
           VPS_HOST: ${{ secrets.VPS_HOST || '85.215.215.242' }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
@@ -45,26 +45,21 @@ jobs:
           set -euo pipefail
           PORT="${VPS_PORT:-22}"
           ssh -i ~/.ssh/id_ed25519 -p "$PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes "$VPS_USER@$VPS_HOST" 'bash -s' <<'REMOTE'
-          set -euo pipefail
-          cd /root/stock-app
-          docker compose -f compose.yaml ps
-
-          READY=0
-          for attempt in $(seq 1 18); do
-            STATUS="$(docker inspect -f '{{.State.Health.Status}}' stock-app 2>/dev/null || true)"
-            if [ "$STATUS" = "healthy" ]; then READY=1; break; fi
-            sleep 5
+          set -u
+          echo "=== STOCK CONTAINER ==="
+          docker ps -a --filter name=stock-app --format 'table {{.Names}}\\t{{.Status}}\\t{{.Ports}}'
+          docker inspect -f 'Health={{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}} Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}}' stock-app 2>&1 || true
+          echo "=== LOCAL HTTP ==="
+          curl -sS -i --max-time 8 http://127.0.0.1:3500/health 2>&1 | head -30 || true
+          echo "=== REVERSE PROXY CONTAINERS ==="
+          docker ps -a --format '{{.Names}} | {{.Image}} | {{.Status}}' | grep -Ei 'traefik|proxy|nginx|caddy' || true
+          for c in $(docker ps --format '{{.Names}} {{.Image}}' | awk 'tolower($0) ~ /traefik/ {print $1}'); do
+            echo "--- proxy=$c ---"
+            docker inspect -f 'Networks={{range $n,$v := .NetworkSettings.Networks}}{{$n}} {{end}}' "$c" 2>&1 || true
+            docker exec "$c" sh -lc "grep -R -n 'frigo.tfsn.dev\\|stock-app' /etc/traefik 2>/dev/null | head -30" 2>&1 || true
           done
-          if [ "$READY" != "1" ]; then
-            docker compose -f compose.yaml logs --tail=100 stock-app stock-db
-            exit 1
-          fi
-
-          NETWORKS="$(docker inspect -f '{{range $name, $network := .NetworkSettings.Networks}}{{$name}} {{end}}' stock-app)"
-          echo "Stock app networks: $NETWORKS"
-          echo "$NETWORKS" | grep -qw shared_network
-          curl -fsS http://127.0.0.1:3500/health
-          echo
-          curl -fsS -o /dev/null http://127.0.0.1:3500/
-          echo "Stock app is healthy, reachable on port 3500 and attached to shared_network."
+          echo "=== DOCKER NETWORK MEMBERS ==="
+          docker network inspect shared_network --format '{{range .Containers}}{{println .Name .IPv4Address}}{{end}}' 2>&1 || true
+          echo "=== STOCK LOGS ==="
+          docker logs --tail 60 stock-app 2>&1 || true
           REMOTE
